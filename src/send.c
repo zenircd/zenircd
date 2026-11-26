@@ -196,6 +196,26 @@ void vsendto_one(Client *to, MessageTag *mtags, const char *pattern, va_list vl)
 	}
 }
 
+/** Check whether a line contains a CR or LF anywhere except as the final
+ * line terminator.
+ * A NUL byte cannot be embedded: lines are handled as C strings, so a NUL
+ * simply ends the line.
+ * @param msg	The line, including any message tags
+ * @param len	Length of the line
+ * @returns 1 if there is an embedded CR or LF, 0 if not.
+ */
+static int line_has_embedded_crlf(const char *msg, int len)
+{
+	/* Callers may pass a line that already ends in "\n" or "\r\n" */
+	if ((len > 0) && (msg[len - 1] == '\n'))
+	{
+		len--;
+		if ((len > 0) && (msg[len - 1] == '\r'))
+			len--;
+	}
+	return (memchr(msg, '\r', len) || memchr(msg, '\n', len)) ? 1 : 0;
+}
+
 /** Prepare a line for sendbufto_one().
  * @param to	Client to send to
  * @param input	Pointer to line to be sent.
@@ -261,6 +281,34 @@ static int sendbufto_one_prepare_line(Client *to, char **input)
 	}
 
 	len = strlen(p);
+
+	/* ZenIRCd: never send a line with a CR or LF inside it.
+	 * That would split it into two lines at the receiving side, and
+	 * the second one could be a forged command. This is the bug class of
+	 * CVE-2026-114713, where an unescaped message tag value was formatted
+	 * into a line. Such bugs must be fixed where they happen, but this
+	 * guard turns any future one into a dropped line instead of command
+	 * injection, for both clients and servers.
+	 * The payload is not logged, it may contain private data. The log
+	 * message is shown at most once per minute, since one bad broadcast
+	 * would otherwise log once for every recipient.
+	 */
+	if (line_has_embedded_crlf(msg, (p - msg) + len))
+	{
+		static time_t last_embedded_crlf_log = 0;
+
+		if (TStime() - last_embedded_crlf_log >= 60)
+		{
+			unreal_log(ULOG_ERROR, "send", "SENDBUFTO_ONE_EMBEDDED_CRLF", to,
+			           "[BUG] Refusing to send a line with an embedded CR or LF to $client (length $length). "
+			           "This message is shown at most once per minute. "
+			           "Please report this at https://github.com/zenircd/zenircd/issues",
+			           log_data_integer("length", (p - msg) + len));
+			last_embedded_crlf_log = TStime();
+		}
+		return 0;
+	}
+
 	if (!len || (p[len - 1] != '\n'))
 	{
 		if (!IsServer(to) || !SupportBIGLINES(to->direction))

@@ -92,3 +92,7 @@ src/macosx/pods/
 
 # Doxygen generated files
 doc/doxygen/
+
+# Private maintenance playbook and reports (never commit)
+/MAINTENANCE-PLAYBOOK.md
+/maintenance-reports/

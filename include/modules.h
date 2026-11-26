@@ -1588,6 +1588,11 @@ extern APICallback *APICallbackAdd(Module *module, APICallback *mreq);
 #define HOOKTYPE_POSTCONF 133
 /** See hooktype_killed_client() */
 #define HOOKTYPE_KILLED_CLIENT 134
+/** See hooktype_remote_ip_change()
+ * ZenIRCd extension. Numbered from the top of the range, so it does not
+ * collide with hook numbers that upstream UnrealIRCd adds later.
+ */
+#define HOOKTYPE_REMOTE_IP_CHANGE 190
 
 
 /* Adding a new hook here?
@@ -2609,6 +2614,16 @@ int hooktype_realname_change(Client *client, const char *oldinfo);
  */
 int hooktype_ip_change(Client *client, const char *oldip);
 
+/** Called when a linked server changed the IP of a remote user (function prototype for HOOKTYPE_REMOTE_IP_CHANGE).
+ * This is a ZenIRCd extension, used by CHGIP (WEBIRC allow-ip-update).
+ * Unlike HOOKTYPE_IP_CHANGE this is only for bookkeeping, such as
+ * per-IP connection counts. You may not reject or kill the user.
+ * @param client		The remote user whose IP has changed
+ * @param oldip			Old IP of the user (may be an empty string)
+ * @return The return value is ignored (use return 0)
+ */
+int hooktype_remote_ip_change(Client *client, const char *oldip);
+
 /** Called when json_expand_client() is called (function prototype for HOOKTYPE_JSON_EXPAND_CLIENT).
  * Used for expanding information about 'client' in logging routines.
  * @param client		The client that should be expanded
@@ -2924,7 +2939,8 @@ _UNREAL_ERROR(_hook_error_incompatible, "Incompatible hook function. Check argum
 	     ((hooktype == HOOKTYPE_BANNED_CLIENT) && !ValidateHook(hooktype_banned_client, func)) || \
 	     ((hooktype == HOOKTYPE_MOTD) && !ValidateHook(hooktype_motd, func)) || \
 	     ((hooktype == HOOKTYPE_KNOWN_USER_CACHE_CHANGE) && !ValidateHook(hooktype_known_user_cache_change, func)) || \
-	     ((hooktype == HOOKTYPE_KILLED_CLIENT) && !ValidateHook(hooktype_killed_client, func))) \
+	     ((hooktype == HOOKTYPE_KILLED_CLIENT) && !ValidateHook(hooktype_killed_client, func)) || \
+	     ((hooktype == HOOKTYPE_REMOTE_IP_CHANGE) && !ValidateHook(hooktype_remote_ip_change, func))) \
 		 _hook_error_incompatible();
 #endif /* GCC_TYPECHECKING */
 

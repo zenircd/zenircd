@@ -352,7 +352,8 @@ static void webirc_ip_update(Client *client, const char *password, const char *i
 
 	if (!webirc_normalize_ip(ip, newip, sizeof(newip)))
 	{
-		sendto_one(client, NULL, ":%s FAIL WEBIRC INVALID_IP %s :Invalid IP address", me.name, ip);
+		/* Don't echo 'ip': it may be the trailing parameter and contain spaces */
+		sendto_one(client, NULL, ":%s FAIL WEBIRC INVALID_IP :Invalid IP address", me.name);
 		return;
 	}
 
@@ -431,6 +432,7 @@ CMD_FUNC(cmd_chgip)
 	const char *ip;
 	char raw[16];
 	char newip[IPLEN + 1];
+	char oldip[IPLEN + 1];
 	int af;
 
 	if ((parc < 4) || BadPtr(parv[3]))
@@ -454,18 +456,23 @@ CMD_FUNC(cmd_chgip)
 	/* Don't use set_client_ip() here: that runs HOOKTYPE_IP_CHANGE,
 	 * which is meant for local clients (bans, DNSBL, connect-flood..).
 	 */
+	memset(raw, 0, sizeof(raw)); /* IPv4 only fills the first 4 bytes */
 	af = strchr(ip, ':') ? AF_INET6 : AF_INET;
 	if ((inet_pton(af, ip, raw) != 1) || !inetntop(af, raw, newip, sizeof(newip)))
 		return; /* cannot happen, decode_ip() validated it */
 
 	userhost_save_current(target);
 
+	strlcpy(oldip, target->ip ? target->ip : "", sizeof(oldip));
 	memcpy(target->rawip, raw, sizeof(target->rawip));
 	if (af == AF_INET6)
 		SetIPV6(target);
 	else
 		ClearIPV6(target);
 	safe_strdup(target->ip, newip);
+
+	/* Bookkeeping only, eg. per-IP connection counts (maxperip) */
+	RunHook(HOOKTYPE_REMOTE_IP_CHANGE, target, oldip);
 
 	webirc_update_hosts(target, parv[3]);
 

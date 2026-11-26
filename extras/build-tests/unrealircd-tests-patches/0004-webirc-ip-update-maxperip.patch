@@ -1,0 +1,77 @@
+ZenIRCd: add test tests/extensions/webirc_ip_update_maxperip.
+
+Applies to unrealircd-tests commit 8043c407497b3ea465cef9ed2e759f14d5079ad6
+(branch unreal60), after 0001-0003 (needs allow-ip-update from 0003).
+
+Checks that the maxperip per-IP connection counts move to the new IP on a
+WEBIRC IP update, on the local server and on a remote server (CHGIP), and
+that no phantom connection stays behind on either IP after the user quits.
+
+diff --git a/tests/extensions/webirc_ip_update_maxperip b/tests/extensions/webirc_ip_update_maxperip
+new file mode 100755
+index 0000000..3227f7b
+--- /dev/null
++++ b/tests/extensions/webirc_ip_update_maxperip
+@@ -0,0 +1,62 @@
++#!/usr/bin/python3
++#
++# ZenIRCd: the maxperip per-IP connection counts follow a WEBIRC IP update
++# (proxy::allow-ip-update), both locally and on remote servers (CHGIP).
++# Before this was fixed, the old IP kept a phantom connection after the
++# user quit, which could lock out other users from that IP.
++
++import irctestframework.irctest
++
++m = irctestframework.irctest.IrcTest()
++c1a = m.new('c1a')                 # irc1, behind the WebIRC gateway
++c1a.fake_ip = '192.0.2.61'
++c1a.fake_hostname = 'old.example'
++c1o = m.new('c1o')                 # irc1, oper (local counts)
++c3o = m.new('c3o')                 # irc3, oper (remote counts)
++m.connect()
++
++m.send(c1o, "OPER netadmin test")
++m.expect(c1o, "c1o got opered up", ":.* 381 ", timeout = 10)
++m.send(c3o, "OPER netadmin test")
++m.expect(c3o, "c3o got opered up", ":.* 381 ", timeout = 10)
++m.clearlog()
++print
++
++### Before: both servers count the user on the old IP
++m.send(c1o, "STATS maxperip")
++m.expect(c1o, "irc1 counts the old IP", "IPv4 #\d+ 192\.0\.2\.61: 1 local / 1 global", timeout = 5)
++m.send(c3o, "STATS maxperip")
++m.expect(c3o, "irc3 counts the old IP", "IPv4 #\d+ 192\.0\.2\.61: 0 local / 1 global", timeout = 5)
++m.clearlog()
++print
++
++### IP update: the count moves to the new IP
++m.send(c1a, "WEBIRC webirc * new.example 198.51.100.61")
++m.expect(c1a, "Gateway is told the IP was updated", "NOTE WEBIRC IP_UPDATED 198\.51\.100\.61")
++m.wait(2)
++m.clearlog()
++
++m.send(c1o, "STATS maxperip")
++m.expect(c1o, "irc1 counts the new IP", "IPv4 #\d+ 198\.51\.100\.61: 1 local / 1 global", timeout = 5)
++m.send(c3o, "STATS maxperip")
++m.expect(c3o, "irc3 counts the new IP", "IPv4 #\d+ 198\.51\.100\.61: 0 local / 1 global", timeout = 5)
++m.wait(2)
++m.not_expect(c1o, "irc1 no longer counts the old IP", "192\.0\.2\.61:")
++m.not_expect(c3o, "irc3 no longer counts the old IP", "192\.0\.2\.61:")
++m.clearlog()
++print
++
++### After QUIT, neither IP is counted anywhere. Kept last: the client
++### disconnects, so multi-server sync is turned off (framework convention).
++m.sync = 0
++m.send(c1a, "QUIT :bye")
++m.wait(2)
++m.clearlog()
++m.send(c1o, "STATS maxperip")
++m.send(c3o, "STATS maxperip")
++m.expect(c1o, "irc1 STATS maxperip finished", "MaxPerIp IPv6 hash table", timeout = 5)
++m.expect(c3o, "irc3 STATS maxperip finished", "MaxPerIp IPv6 hash table", timeout = 5)
++m.wait(2)
++m.not_expect(c1o, "irc1 has no phantom connection on either IP", "(192\.0\.2\.61|198\.51\.100\.61):")
++m.not_expect(c3o, "irc3 has no phantom connection on either IP", "(192\.0\.2\.61|198\.51\.100\.61):")
++print

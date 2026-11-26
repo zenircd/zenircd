@@ -75,6 +75,7 @@ static void free_ipusers_buckets(void);
 static void add_known_cloud_services_exempts(void);
 int stats_maxperip(Client *client, const char *para);
 int maxperip_remote_connect(Client *client);
+int maxperip_ip_change(Client *client, const char *oldip);
 const char *maxperip_allow_client(Client *client, ConfigItem_allow *aconf);
 int _get_connections_from_ip(Client *client);
 
@@ -103,6 +104,11 @@ MOD_INIT()
 	HookAdd(modinfo->handle, HOOKTYPE_FREE_USER, 0, decrease_ipusers_bucket_wrapper);
 	HookAdd(modinfo->handle, HOOKTYPE_STATS, 0, stats_maxperip);
 	HookAdd(modinfo->handle, HOOKTYPE_REMOTE_CONNECT, 0, maxperip_remote_connect);
+	/* Run before any other IP change hook, so the counts are already
+	 * moved if a later hook kills the client.
+	 */
+	HookAdd(modinfo->handle, HOOKTYPE_IP_CHANGE, -2000000000, maxperip_ip_change);
+	HookAdd(modinfo->handle, HOOKTYPE_REMOTE_IP_CHANGE, 0, maxperip_ip_change);
 	HookAddConstString(modinfo->handle, HOOKTYPE_ALLOW_CLIENT, 0, maxperip_allow_client);
 
 	return MOD_SUCCESS;
@@ -210,12 +216,42 @@ static void make_ipusers_rawip(Client *client, char *rawip)
 		memcpy(rawip, client->rawip, 4);
 }
 
+/** Build the bucket key for an IP address string, the same way
+ * make_ipusers_rawip() does for a client.
+ * @param ip     The IP address (IPv4 or IPv6)
+ * @param rawip  Buffer of at least 16 bytes for the key
+ * @param ipv6   Set to 1 for IPv6, 0 for IPv4
+ * @returns 1 on success, 0 if 'ip' is not a valid IP address.
+ */
+static int make_ipusers_rawip_from_ip(const char *ip, char *rawip, int *ipv6)
+{
+	char raw[16];
+
+	memset(raw, 0, sizeof(raw));
+	*ipv6 = strchr(ip, ':') ? 1 : 0; /* same rule as set_client_ip() */
+	if (inet_pton(*ipv6 ? AF_INET6 : AF_INET, ip, raw) != 1)
+		return 0;
+	if (*ipv6)
+		mask_ipv6_rawip(raw, iConf.default_ipv6_clone_mask, rawip);
+	else
+		memcpy(rawip, raw, 4);
+	return 1;
+}
+
+/** Hash a bucket key.
+ * @param rawip  The bucket key, see make_ipusers_rawip()
+ * @param ipv6   1 for IPv6, 0 for IPv4. Do not pass IsIPV6() directly:
+ *               that is a 64-bit flag mask, and the IPv6 flag is above
+ *               bit 31, so it would become 0 as an int.
+ */
+static uint64_t hash_ipusers_key(const char *rawip, int ipv6)
+{
+	return siphash_raw(rawip, ipv6 ? 16 : 4, siphashkey_ipusers) % IPUSERS_HASH_TABLE_SIZE;
+}
+
 uint64_t hash_ipusers(Client *client, const char *rawip)
 {
-	if (IsIPV6(client))
-		return siphash_raw(rawip, 16, siphashkey_ipusers) % IPUSERS_HASH_TABLE_SIZE;
-	else
-		return siphash_raw(rawip, 4, siphashkey_ipusers) % IPUSERS_HASH_TABLE_SIZE;
+	return hash_ipusers_key(rawip, IsIPV6(client) ? 1 : 0);
 }
 
 IpUsersBucket *find_ipusers_bucket(Client *client)
@@ -271,21 +307,20 @@ IpUsersBucket *add_ipusers_bucket(Client *client)
 	return n;
 }
 
-void decrease_ipusers_bucket(Client *client)
+/** Decrease the counts of the bucket with this key, and free the
+ * bucket if it is no longer used.
+ * @param client  The client that is counted in it (for MyConnect() and logging)
+ * @param rawip   The bucket key, see make_ipusers_rawip()
+ * @param ipv6    1 if the key is an IPv6 key, 0 for IPv4
+ */
+static void decrease_ipusers_bucket_key(Client *client, const char *rawip, int ipv6)
 {
 	int hash;
 	IpUsersBucket *p;
-	char rawip[16];
 
-	if (!(client->flags & CLIENT_FLAG_IPUSERS_BUMPED))
-		return; /* nothing to do */
+	hash = hash_ipusers_key(rawip, ipv6);
 
-	client->flags &= ~CLIENT_FLAG_IPUSERS_BUMPED;
-
-	make_ipusers_rawip(client, rawip);
-	hash = hash_ipusers(client, rawip);
-
-	if (IsIPV6(client))
+	if (ipv6)
 	{
 		for (p = IpUsersHash_ipv6[hash]; p; p = p->next)
 			if (memcmp(p->rawip, rawip, 16) == 0)
@@ -310,12 +345,56 @@ void decrease_ipusers_bucket(Client *client)
 
 	if ((p->global_clients == 0) && (p->local_clients == 0))
 	{
-		if (IsIPV6(client))
+		if (ipv6)
 			DelListItem(p, IpUsersHash_ipv6[hash]);
 		else
 			DelListItem(p, IpUsersHash_ipv4[hash]);
 		safe_free(p);
 	}
+}
+
+void decrease_ipusers_bucket(Client *client)
+{
+	char rawip[16];
+
+	if (!(client->flags & CLIENT_FLAG_IPUSERS_BUMPED))
+		return; /* nothing to do */
+
+	client->flags &= ~CLIENT_FLAG_IPUSERS_BUMPED;
+
+	make_ipusers_rawip(client, rawip);
+	decrease_ipusers_bucket_key(client, rawip, IsIPV6(client) ? 1 : 0);
+}
+
+/** Move a counted client from the bucket of its old IP to that of its new IP.
+ * Upstream UnrealIRCd only changes the IP of a client before it is counted
+ * (WEBIRC, PROXY, etc. during registration). ZenIRCd can also change the IP
+ * of a registered user: WEBIRC with proxy::allow-ip-update for local users
+ * and CHGIP for remote users. Without this, the old IP would keep a phantom
+ * connection, and the bucket of the new IP would be decreased when the user
+ * quits.
+ * The user is never rejected here: the WebIRC gateway is trusted.
+ * Used for both HOOKTYPE_IP_CHANGE and HOOKTYPE_REMOTE_IP_CHANGE.
+ */
+int maxperip_ip_change(Client *client, const char *oldip)
+{
+	IpUsersBucket *bucket;
+	char rawip[16];
+	int ipv6;
+
+	if (!(client->flags & CLIENT_FLAG_IPUSERS_BUMPED))
+		return 0; /* not counted (yet), eg. WEBIRC during registration */
+
+	if (oldip && make_ipusers_rawip_from_ip(oldip, rawip, &ipv6))
+		decrease_ipusers_bucket_key(client, rawip, ipv6);
+
+	bucket = find_ipusers_bucket(client);
+	if (!bucket)
+		bucket = add_ipusers_bucket(client);
+	bucket->global_clients++;
+	if (MyConnect(client))
+		bucket->local_clients++;
+	return 0;
 }
 
 /* Restore the buckets by walking current clients with the bumped flag.

@@ -48,7 +48,7 @@ Replies:
 | `FAIL WEBIRC NOT_WEBIRC :...` | Connection did not come in through a named WebIRC proxy block |
 | `FAIL WEBIRC IP_UPDATE_DISABLED :...` | `allow-ip-update` is not enabled for that block |
 | `FAIL WEBIRC INVALID_PASSWORD :...` | Wrong password (also logged as `WEBIRC_IP_UPDATE_BAD_PASSWORD`) |
-| `FAIL WEBIRC INVALID_IP <ip> :...` | Not a valid IP address |
+| `FAIL WEBIRC INVALID_IP :...` | Not a valid IP address |
 
 Servers without this extension answer `462 ERR_ALREADYREGISTRED`, so a gateway
 can send the update unconditionally and fall back to "reconnect to update" when

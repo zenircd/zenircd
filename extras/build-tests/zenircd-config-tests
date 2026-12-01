@@ -1,0 +1,69 @@
+#!/bin/bash
+#
+# ZenIRCd config tests: checks that certain configurations are rejected (or
+# accepted) by "zenircd -c" (configtest). The unrealircd-tests framework has
+# no way to test config errors, so these live here.
+#
+# Run by extras/build-tests/nix/run-tests after the test suite, when the
+# test-suite configuration (irc1.conf and friends) is installed in
+# $TESTS_UNREALIRCD_DIR/conf. Each test writes a small config file that
+# includes irc1.conf and adds the block under test.
+#
+set -u
+
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+CONF="$DIR/conf"
+FAILED=0
+
+[ -x "$IRCD" ] || { echo "config-tests: $IRCD not found"; exit 1; }
+[ -f "$CONF/irc1.conf" ] || { echo "config-tests: $CONF/irc1.conf not found (run the test suite first)"; exit 1; }
+
+# expect_config <name> <accept|reject> <grep pattern or ""> <config lines...>
+expect_config() {
+	local name="$1" want="$2" pattern="$3" file out rc
+	shift 3
+	file="zenircd-config-test-$name.conf"
+	{
+		echo 'include "irc1.conf";'
+		printf '%s\n' "$@"
+	} >"$CONF/$file"
+	out="$(timeout 120 "$IRCD" -c -f "$file" 2>&1)"
+	rc=$?
+	rm -f "$CONF/$file"
+
+	if [ "$want" = accept ] && [ $rc -ne 0 ]; then
+		echo "[FAIL] $name: config was rejected (exit $rc), expected it to load:"
+		echo "$out" | grep -iE 'error' | head -10
+		FAILED=1
+	elif [ "$want" = reject ] && [ $rc -eq 0 ]; then
+		echo "[FAIL] $name: config was accepted, expected it to be rejected"
+		FAILED=1
+	elif [ -n "$pattern" ] && ! echo "$out" | grep -qE "$pattern"; then
+		echo "[FAIL] $name: output does not contain /$pattern/:"
+		echo "$out" | tail -10
+		FAILED=1
+	else
+		echo "[OK]   $name"
+	fi
+}
+
+echo "Running ZenIRCd config tests..."
+
+# Control: the test-suite configuration itself must load.
+expect_config baseline accept "" ""
+
+# rpc-user without rpc-class is an error in ZenIRCd (UnrealIRCd only warns
+# and then grants full access).
+expect_config rpc_user_without_class reject "missing the ::rpc-class" \
+	'rpc-user zenircdtest { match { ip 127.0.0.1; } password "zenircd-config-test"; }'
+
+# ... and the same block with an rpc-class loads fine.
+expect_config rpc_user_with_class accept "" \
+	'rpc-user zenircdtest { match { ip 127.0.0.1; } password "zenircd-config-test"; rpc-class full; }'
+
+if [ $FAILED -ne 0 ]; then
+	echo "ZenIRCd config tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd config tests passed"

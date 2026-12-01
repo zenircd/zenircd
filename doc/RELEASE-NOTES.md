@@ -43,6 +43,10 @@ clients and configuration files.
   the UnrealIRCd crash server.
 * HTTP requests (remote includes, the module manager, webhooks) send a
   ZenIRCd User-Agent, and the built-in webserver identifies as ZenIRCd.
+* JSON-RPC: an `rpc-user` block without `rpc-class` is now a config
+  error. UnrealIRCd only warns, and then gives that account **full**
+  access. If your config has such a block, add `rpc-class full;` (or a
+  restricted class such as `read-only`) before upgrading.
 * Support and bug reports go to
   [GitHub issues](https://github.com/zenircd/zenircd/issues), not to the
   UnrealIRCd forums or IRC channel. Security issues are reported

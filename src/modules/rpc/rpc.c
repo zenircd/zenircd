@@ -441,14 +441,18 @@ int rpc_config_test_rpc_user(ConfigFile *cf, ConfigEntry *ce, int type, int *err
 		errors++;
 	}
 
+	/* ZenIRCd: a missing rpc-class is an error. UnrealIRCd only warns and
+	 * then grants full access, which silently turns an account that was
+	 * meant to be restricted into an admin account.
+	 */
 	if (!has_rpc_class)
 	{
-		config_warn("%s:%d: rpc-user block should have a ::rpc-class item to indicate "
-		            "the permissions, like: rpc-user %s { rpc-class full; ....etc.... }",
-		            ce->file->filename, ce->line_number, ce->value);
-		config_warn("See https://www.unrealircd.org/docs/Rpc-user_block. For now, this "
-		            "is a warning and we assume you want rpc-class 'full', but in later "
-		            "versions this will become an error.");
+		config_error("%s:%d: rpc-user block is missing the ::rpc-class item, which sets "
+		             "the permissions of this API account. Use 'rpc-class full;' for "
+		             "full access, or a restricted class, eg: rpc-user %s { rpc-class read-only; ....etc.... }",
+		             ce->file->filename, ce->line_number, ce->value);
+		config_error("See https://www.unrealircd.org/docs/Rpc-user_block");
+		errors++;
 	}
 
 	*errs = errors;
@@ -645,11 +649,11 @@ OperPermission ValidatePermissionsForJSONRPC(const char *path, Client *client)
 	if (!r)
 		return OPER_DENY;
 
-	/* rpc-user { } block without rpc-user::rpc-class
-	 * means unrestricted at the moment.
+	/* rpc-user::rpc-class is required by the config test. Fail closed
+	 * if it is somehow missing anyway.
 	 */
 	if (r->rpc_class == NULL)
-		return OPER_ALLOW;
+		return OPER_DENY;
 
 	/* The 'full' is a virtual rpc-class, actually. So we can do a shortcut.
 	 * We have a clear (triple) warning about this in operclass.default.conf

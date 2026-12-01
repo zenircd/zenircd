@@ -1,11 +1,10 @@
 dnl Process this file with autoconf to produce a configure script.
 
-dnl When updating the version, remember to update the following files
-dnl appropriately:
-dnl include/windows/setup.h
-dnl src/windows/unrealinst.iss
-dnl doc/Config.header
-dnl src/version.c.SH
+dnl Do not edit the versions below by hand. Use extras/bump-version, which
+dnl updates every file that carries a version number (and CI checks that
+dnl they all match):
+dnl   extras/bump-version 0.0.2              ZenIRCd version (AC_INIT)
+dnl   extras/bump-version --upstream 6.2.9   UnrealIRCd base (UNREAL_VERSION_*)
 
 AC_INIT([zenircd], [0.0.1], [https://github.com/zenircd/zenircd/issues], [], [https://github.com/zenircd/zenircd])
 AC_CONFIG_SRCDIR([src/ircd.c])
@@ -24,8 +23,9 @@ BUILDDIR_NOW="`pwd`"
 
 dnl ZenIRCd version (from AC_INIT above). The UNREAL_VERSION_* values below are
 dnl the UnrealIRCd version this tree is based on. Update them on every upstream
-dnl sync: config files (@if version checks), modules.default.conf, the module
-dnl manager and third-party modules depend on them matching the actual code.
+dnl sync with extras/bump-version --upstream X: config files (@if version
+dnl checks), modules.default.conf, the module manager and third-party modules
+dnl depend on them matching the actual code.
 AC_DEFINE_UNQUOTED([ZENIRCD_VERSION], ["AC_PACKAGE_VERSION"], [ZenIRCd version number])
 
 dnl Calculate the versions. Perhaps the use of expr is a little too extravagant

@@ -78,7 +78,7 @@
    -rcX for unrealircd-3.2.9-rcX) */
 #define UNREAL_VERSION_SUFFIX ""
 
-/* ZenIRCd version number. Keep in sync with AC_INIT in configure.ac.
+/* ZenIRCd version number. Set by extras/bump-version, do not edit by hand.
  * NOTE: the ZenIRCd Windows build is untested.
  */
 #define ZENIRCD_VERSION "0.0.1"

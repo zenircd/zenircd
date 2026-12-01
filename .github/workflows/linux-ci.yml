@@ -91,6 +91,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      # All version numbers (ZenIRCd and the UnrealIRCd base) must match
+      # configure.ac. Fix a failure with extras/bump-version.
+      - name: Check version numbers
+        run: extras/bump-version --check
+
       # We pin clang-format to major version 21 because different versions
       # format slightly differently (which would cause false failures).
       # This must match the version developers use, see also the comment

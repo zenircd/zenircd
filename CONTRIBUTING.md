@@ -28,6 +28,18 @@ Never disable or skip tests to make a change pass. If a change intentionally alt
 behaviour that an upstream test checks, update the expectation in
 `extras/build-tests/unrealircd-tests-patches/` and explain why in the patch header.
 
+## Version numbers
+
+Never edit version numbers by hand. `configure.ac` is the single source of truth,
+and `extras/bump-version` updates every file that carries a version, then
+regenerates `./configure`:
+
+```sh
+extras/bump-version 0.0.2              # new ZenIRCd version (adds a release-notes section)
+extras/bump-version --upstream 6.2.9   # after syncing with a new UnrealIRCd version
+extras/bump-version --check            # do all files agree? (CI runs this)
+```
+
 ## Security issues
 
 Report them privately, see [SECURITY.md](SECURITY.md).

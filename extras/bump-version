@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+#
+# Keep every version number in the tree in sync.
+#
+# configure.ac is the single source of truth:
+#   AC_INIT([zenircd], [X.Y.Z], ...)      the ZenIRCd version
+#   UNREAL_VERSION_GENERATION/MAJOR/MINOR/SUFFIX
+#                                         the UnrealIRCd version this tree is
+#                                         based on (config @if checks, module
+#                                         compatibility and the module manager
+#                                         depend on it matching the code)
+#
+# Usage:
+#   extras/bump-version 0.0.2              set the ZenIRCd version
+#   extras/bump-version --upstream 6.2.9   set the UnrealIRCd base version
+#                                          (after an upstream sync)
+#   extras/bump-version --check            check that all files agree
+#                                          (run by CI; exit 1 on mismatch)
+#
+# Bumping edits the files, regenerates ./configure with ./autogen.sh and
+# runs --check. It does not commit.
+#
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+# Escape a string for use in a sed regex (basic RE) or replacement.
+re() { printf '%s' "$1" | sed 's/[][\.*^$/&]/\\&/g'; }
+
+zen_version() {
+	sed -n 's/^AC_INIT(\[zenircd\], \[\([^]]*\)\].*/\1/p' configure.ac
+}
+
+up_part() {
+	sed -n "s/^UNREAL_VERSION_$1=\[\"\(.*\)\"\]\$/\1/p" configure.ac
+}
+
+up_version() {
+	echo "$(up_part GENERATION).$(up_part MAJOR).$(up_part MINOR)$(up_part SUFFIX)"
+}
+
+# Split an UnrealIRCd version like 6.2.8, 6.2.8-rc1 or 6.2.7.1 into
+# "GEN MAJOR MINOR SUFFIX" (the suffix may be empty).
+split_up() {
+	[[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)((-[0-9A-Za-z.]+)|(\.[0-9]+))?$ ]] ||
+		die "'$1' is not an UnrealIRCd version (eg 6.2.9, 6.2.9-rc1 or 6.2.8.1)"
+	echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[3]} ${BASH_REMATCH[4]}"
+}
+
+# Four-part Windows version: 6.2.7.1 stays, 6.2.8 and 6.2.8-rc1 become 6.2.8.0.
+win_version() {
+	local g m n s
+	read -r g m n s <<<"$(split_up "$1")"
+	if [[ "$s" =~ ^\.([0-9]+)$ ]]; then
+		echo "$g.$m.$n.${BASH_REMATCH[1]}"
+	else
+		echo "$g.$m.$n.0"
+	fi
+}
+
+# doc/Config.header: center a line under "Configuration Program".
+center() { printf '%*s%s\n' $((42 - ${#1} / 2)) '' "$1"; }
+
+set_header_line() {
+	# $1 = regex matching the line, $2 = new text
+	local line
+	line="$(center "$2")"
+	grep -q "$1" doc/Config.header || die "doc/Config.header: no line matching '$1'"
+	sed -i "s/$1.*/$(re "$line")/" doc/Config.header
+}
+
+regen_configure() {
+	if command -v autoconf >/dev/null 2>&1; then
+		./autogen.sh >/dev/null 2>&1 || die "./autogen.sh failed"
+	else
+		echo "WARNING: autoconf is not installed, ./configure was NOT regenerated." >&2
+		echo "         Run ./autogen.sh before committing." >&2
+	fi
+}
+
+check() {
+	local zen up win fail=0
+	zen="$(zen_version)"
+	up="$(up_version)"
+	[ -n "$zen" ] || die "cannot read the ZenIRCd version from AC_INIT in configure.ac"
+	win="$(win_version "$up")"
+	local g m n s
+	read -r g m n s <<<"$(split_up "$up")"
+
+	# expect FILE FIXED-STRING [DESCRIPTION]
+	expect() {
+		if ! grep -qF -- "$2" "$1"; then
+			echo "MISMATCH $1: expected to contain: $2" >&2
+			fail=1
+		fi
+	}
+
+	# ZenIRCd version
+	expect configure "PACKAGE_VERSION='$zen'"
+	expect include/windows/setup.h "#define ZENIRCD_VERSION \"$zen\""
+	expect src/windows/unrealinst.iss "AppVerName=ZenIRCd $zen"
+	expect doc/Config.header "for ZenIRCd $zen"
+	expect README.md "| Current version | **ZenIRCd $zen**"
+	expect README.md "\`ZenIRCd-$zen\` (based on UnrealIRCd $up)"
+	local top
+	top="$(grep -m1 -E '^ZenIRCd [0-9]' doc/RELEASE-NOTES.md || true)"
+	if [ "$top" != "ZenIRCd $zen" ]; then
+		echo "MISMATCH doc/RELEASE-NOTES.md: the newest section is '$top', expected 'ZenIRCd $zen'" >&2
+		fail=1
+	fi
+
+	# UnrealIRCd base version
+	expect configure "UNREAL_VERSION_SUFFIX=\"$s\""
+	expect include/windows/setup.h "#define UNREAL_VERSION_GENERATION $g"
+	expect include/windows/setup.h "#define UNREAL_VERSION_MAJOR $m"
+	expect include/windows/setup.h "#define UNREAL_VERSION_MINOR $n"
+	expect include/windows/setup.h "#define UNREAL_VERSION_SUFFIX \"$s\""
+	expect src/version.c.SH "id=\"$up\$SUFFIX\""
+	expect doc/conf/modules.default.conf "/* [$up]"
+	expect extras/doxygen/Doxyfile "PROJECT_NUMBER         = $up"
+	expect doc/Config.header "(based on UnrealIRCd $up)"
+	expect src/windows/UnrealIRCd.exe.manifest "version=\"$win\""
+	expect README.md "| Based on | UnrealIRCd **$up**"
+	expect README.md "| \`UnrealIRCd-$up\` |"
+
+	if [ "$fail" = 0 ]; then
+		echo "Version check OK: ZenIRCd $zen, based on UnrealIRCd $up"
+	else
+		echo "Version check FAILED. Use extras/bump-version to update all files." >&2
+		exit 1
+	fi
+}
+
+bump_zen() {
+	local new="$1" old
+	[[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] ||
+		die "'$new' is not a version (eg 0.0.2 or 0.1.0-rc1)"
+	old="$(zen_version)"
+	[ "$new" != "$old" ] || die "the ZenIRCd version is already $new"
+	local o n
+	o="$(re "$old")"
+	n="$(re "$new")"
+
+	sed -i "s/^AC_INIT(\[zenircd\], \[$o\]/AC_INIT([zenircd], [$n]/" configure.ac
+	sed -i "s/^#define ZENIRCD_VERSION \"$o\"/#define ZENIRCD_VERSION \"$n\"/" include/windows/setup.h
+	sed -i "s/^AppVerName=ZenIRCd $o\$/AppVerName=ZenIRCd $n/" src/windows/unrealinst.iss
+	set_header_line '^ *for ZenIRCd ' "for ZenIRCd $new"
+	sed -i "s/| Current version | \*\*ZenIRCd $o\*\*/| Current version | **ZenIRCd $n**/; s/\`ZenIRCd-$o\` (based on/\`ZenIRCd-$n\` (based on/" README.md
+
+	# Release notes: add a section for the new version above the newest one.
+	if ! grep -qx "ZenIRCd $new" doc/RELEASE-NOTES.md; then
+		local heading="ZenIRCd $new" underline
+		underline="$(printf '%*s' ${#heading} '' | tr ' ' '-')"
+		awk -v h="$heading" -v u="$underline" '
+			!done && /^ZenIRCd [0-9]/ { print h; print u; print "*Not released yet.*"; print ""; done = 1 }
+			{ print }
+			END { if (!done) exit 1 }
+		' doc/RELEASE-NOTES.md >doc/RELEASE-NOTES.md.new ||
+			{ rm -f doc/RELEASE-NOTES.md.new; die "doc/RELEASE-NOTES.md: no 'ZenIRCd x.y.z' section found"; }
+		mv doc/RELEASE-NOTES.md.new doc/RELEASE-NOTES.md
+	fi
+
+	regen_configure
+	echo "ZenIRCd version: $old -> $new"
+	echo "Remember: fill in the 'ZenIRCd $new' section of doc/RELEASE-NOTES.md, and"
+	echo "replace '*Not released yet.*' under 'ZenIRCd $old' if it was released."
+	check
+}
+
+bump_up() {
+	local new="$1" old g m n s
+	read -r g m n s <<<"$(split_up "$new")"
+	old="$(up_version)"
+	[ "$new" != "$old" ] || die "the UnrealIRCd base version is already $new"
+	local o nn ow nw
+	o="$(re "$old")"
+	nn="$(re "$new")"
+	ow="$(re "$(win_version "$old")")"
+	nw="$(re "$(win_version "$new")")"
+
+	sed -i "s/^UNREAL_VERSION_GENERATION=\[\"[^\"]*\"\]/UNREAL_VERSION_GENERATION=[\"$g\"]/; s/^UNREAL_VERSION_MAJOR=\[\"[^\"]*\"\]/UNREAL_VERSION_MAJOR=[\"$m\"]/; s/^UNREAL_VERSION_MINOR=\[\"[^\"]*\"\]/UNREAL_VERSION_MINOR=[\"$n\"]/; s/^UNREAL_VERSION_SUFFIX=\[\"[^\"]*\"\]/UNREAL_VERSION_SUFFIX=[\"$(re "$s")\"]/" configure.ac
+	sed -i "s/^#define UNREAL_VERSION_GENERATION .*/#define UNREAL_VERSION_GENERATION $g/; s/^#define UNREAL_VERSION_MAJOR .*/#define UNREAL_VERSION_MAJOR $m/; s/^#define UNREAL_VERSION_MINOR .*/#define UNREAL_VERSION_MINOR $n/; s/^#define UNREAL_VERSION_SUFFIX .*/#define UNREAL_VERSION_SUFFIX \"$(re "$s")\"/" include/windows/setup.h
+	sed -i "s/^id=\"$o\\\$SUFFIX\"/id=\"$nn\$SUFFIX\"/" src/version.c.SH
+	sed -i "1s/^\/\* \[$o\]/\/* [$nn]/" doc/conf/modules.default.conf
+	sed -i "s/^PROJECT_NUMBER         = $o\$/PROJECT_NUMBER         = $nn/" extras/doxygen/Doxyfile
+	set_header_line '^ *(based on UnrealIRCd ' "(based on UnrealIRCd $new)"
+	sed -i "0,/version=\"$ow\"/s//version=\"$nw\"/" src/windows/UnrealIRCd.exe.manifest
+	sed -i "s/| Based on | UnrealIRCd \*\*$o\*\*/| Based on | UnrealIRCd **$nn**/; s/| \`UnrealIRCd-$o\` |/| \`UnrealIRCd-$nn\` |/; s/(based on UnrealIRCd $o)/(based on UnrealIRCd $nn)/" README.md
+
+	# ./Config imports settings from ../unrealircd-<version> source dirs:
+	# the old version becomes one of the "previous releases".
+	if ! grep -q "^UNREALRELEASES=\"\(.* \)\?$o[ \"]" Config; then
+		sed -i "s/^UNREALRELEASES=\"/UNREALRELEASES=\"$o /" Config
+	fi
+
+	regen_configure
+	echo "UnrealIRCd base version: $old -> $new"
+	echo "Remember: add a 'Synced with UnrealIRCd $new' line to doc/RELEASE-NOTES.md."
+	check
+}
+
+case "${1:-}" in
+	--check)
+		check
+		;;
+	--upstream)
+		[ -n "${2:-}" ] || die "usage: $0 --upstream <unrealircd-version>"
+		bump_up "$2"
+		;;
+	"" | -h | --help)
+		sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+		;;
+	-*)
+		die "unknown option $1 (see $0 --help)"
+		;;
+	*)
+		bump_zen "$1"
+		;;
+esac

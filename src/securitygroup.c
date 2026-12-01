@@ -362,7 +362,7 @@ int _test_security_group(ConfigFile *conf, ConfigEntry *ce)
 		{
 			config_error("%s:%i: The 'unknown-users' group is a special group that is the "
 			             "inverse of 'known-users', you cannot create or adjust it in the "
-			             "config file, as it is created automatically by UnrealIRCd.",
+			             "config file, as it is created automatically by ZenIRCd.",
 			             ce->file->filename, ce->line_number);
 			errors++;
 			return errors;

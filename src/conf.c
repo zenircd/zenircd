@@ -3114,7 +3114,7 @@ int config_test_blocks()
 
 	if (invalid_snomasks_encountered)
 	{
-		config_error("It seems your set::snomask-on-oper and/or oper::snomask needs to be updated. Are you perhaps upgrading from an older version to UnrealIRCd 6?");
+		config_error("It seems your set::snomask-on-oper and/or oper::snomask needs to be updated. Are you perhaps upgrading from UnrealIRCd 5 or older?");
 		config_error("See https://www.unrealircd.org/docs/Upgrading_from_5.x#Update_your_snomasks");
 	}
 
@@ -7481,7 +7481,7 @@ void test_tlsblock(ConfigFile *conf, ConfigEntry *cep, int *totalerrors)
 			 * Since 5.0.7 we print a warning about it, since you never know
 			 * someone may still have it configured. -- Syzop
 			 */
-			config_warn("%s:%d: Not reading DH file '%s'. UnrealIRCd does not support old DH(E), we use modern ECDHE/EECDH. "
+			config_warn("%s:%d: Not reading DH file '%s'. ZenIRCd does not support old DH(E), we use modern ECDHE/EECDH. "
 			            "Just remove the 'dh' directive from your config file to get rid of this warning.",
 			            cepp->file->filename, cepp->line_number,
 			            cepp->value ? cepp->value : "");
@@ -9438,7 +9438,7 @@ int _test_set(ConfigFile *conf, ConfigEntry *ce)
 			}
 		} else if (!strcmp(cep->name, "timesync") || !strcmp(cep->name, "timesynch"))
 		{
-			config_warn("%s:%i: Timesync support has been removed from UnrealIRCd. "
+			config_warn("%s:%i: Timesync support has been removed. "
 			            "Please remove any set::timesync blocks you may have.",
 			            cep->file->filename, cep->line_number);
 			config_warn("Use the time synchronization feature of your OS/distro instead!");
@@ -9453,7 +9453,7 @@ int _test_set(ConfigFile *conf, ConfigEntry *ce)
 						/* Old compatibility code */
 						config_warn("%s: %d: set::spamfilter::except is now a mask item. "
 						            "Your setting has been read correctly but please update your item "
-						            "because future UnrealIRCd versions will make this an error. "
+						            "because future versions will make this an error. "
 						            "Update your item to use this style: "
 						            "except { destination { \"#chan1\"; \"#chan2\"; \"SomeNick\"; } }",
 						            cepp->file->filename, cepp->line_number);

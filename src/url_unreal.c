@@ -578,7 +578,7 @@ int https_connect_send_header(Download *handle)
 	if (handle->request->http_method == HTTP_METHOD_GET)
 	{
 		snprintf(buf, buflen, "GET %s HTTP/1.1\r\n"
-		                      "User-Agent: UnrealIRCd %s\r\n"
+		                      "User-Agent: ZenIRCd/" ZENIRCD_VERSION " (UnrealIRCd %s)\r\n"
 		                      "Host: %s\r\n"
 		                      "Connection: close\r\n",
 		         handle->document,
@@ -589,7 +589,7 @@ int https_connect_send_header(Download *handle)
 		if (!handle->request->body || !strlen(handle->request->body))
 		{
 			snprintf(buf, buflen, "POST %s HTTP/1.1\r\n"
-			                      "User-Agent: UnrealIRCd %s\r\n"
+			                      "User-Agent: ZenIRCd/" ZENIRCD_VERSION " (UnrealIRCd %s)\r\n"
 			                      "Host: %s\r\n"
 			                      "Connection: close\r\n",
 			         handle->document,
@@ -602,7 +602,7 @@ int https_connect_send_header(Download *handle)
 				add_default_content_type = 1;
 
 			snprintf(buf, buflen, "POST %s HTTP/1.1\r\n"
-			                      "User-Agent: UnrealIRCd %s\r\n"
+			                      "User-Agent: ZenIRCd/" ZENIRCD_VERSION " (UnrealIRCd %s)\r\n"
 			                      "Host: %s\r\n"
 			                      "%s"
 			                      "Content-Length: %ld\r\n"

@@ -1740,7 +1740,7 @@ static int hbm_read_db(const char *fname)
 	}
 	if (version > 5001)
 	{
-		config_warn("[history] Database '%s' has version %lu while we only support %lu. Did you just downgrade UnrealIRCd? Sorry this is not suported",
+		config_warn("[history] Database '%s' has version %lu while we only support %lu. Did you just downgrade ZenIRCd? Sorry this is not suported",
 		            fname, (unsigned long)version, (unsigned long)5001);
 		unrealdb_close(db);
 		return 0;

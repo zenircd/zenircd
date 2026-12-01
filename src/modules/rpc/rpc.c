@@ -1182,17 +1182,17 @@ int parse_rpc_call(Client *client, json_t *mainrequest, json_t *request, const c
 	{
 		if (strlen(str) > 32)
 		{
-			rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' cannot be longer than 32 characters in UnrealIRCd JSON-RPC");
+			rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' cannot be longer than 32 characters in ZenIRCd JSON-RPC");
 			return 0;
 		}
 		if (strchr(str, '\n') || strchr(str, '\r'))
 		{
-			rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' may not contain \n or \r in UnrealIRCd JSON-RPC");
+			rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' may not contain \n or \r in ZenIRCd JSON-RPC");
 			return 0;
 		}
 	} else if (!json_is_integer(id))
 	{
-		rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' must be a string or an integer in UnrealIRCd JSON-RPC");
+		rpc_error(client, mainrequest, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' must be a string or an integer in ZenIRCd JSON-RPC");
 		return 0;
 	}
 
@@ -2154,7 +2154,7 @@ void _rpc_send_request_to_remote(Client *source, Client *target, json_t *request
 	if (!requestid)
 	{
 		/* should never happen, since already covered upstream, but just to be sure... */
-		rpc_error(source, NULL, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' must be a string or an integer in UnrealIRCd JSON-RPC");
+		rpc_error(source, NULL, JSON_RPC_ERROR_INVALID_REQUEST, "The 'id' must be a string or an integer in ZenIRCd JSON-RPC");
 		return;
 	}
 

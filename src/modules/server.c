@@ -299,7 +299,7 @@ int server_config_run_set_server_linking(ConfigFile *cf, ConfigEntry *ce, int ty
  * for a self-signed cert already in use somewhere).
  * When 'opts' is NULL, there is no self signed certificate in use for linking
  * (which usually means the user has overriden the default certs with CA certs),
- * so we simply recommend to run ./unrealircd mkcert to create a new one.
+ * so we simply recommend to run ./zenircd mkcert to create a new one.
  */
 static void check_server_linking_cert_consistency_suggest_fix(TLSOptions *opts, char *buf, size_t buflen)
 {
@@ -1589,7 +1589,7 @@ CMD_FUNC(cmd_server)
 		{
 			unreal_log(ULOG_ERROR, "link", "BAD_ULINES", client,
 			           "Bad ulines! Server $client matches your ulines { } block, but this server "
-			           "is an UnrealIRCd server. UnrealIRCd servers should never be ulined as it "
+			           "is an UnrealIRCd-compatible server (like ZenIRCd). Such servers should never be ulined as it "
 			           "causes security issues. Ulines should only be added for services! "
 			           "See https://www.unrealircd.org/docs/FAQ#bad-ulines.");
 			exit_client(client, NULL, "Bad ulines. See https://www.unrealircd.org/docs/FAQ#bad-ulines");
@@ -2093,7 +2093,7 @@ void tls_link_notification_verify(Client *client, ConfigItem_link *aconf)
 
 	unreal_log(ULOG_WARNING, "link", "WARN_UNVERIFIED_LINK_CERTIFICATE", client,
 	           "This server link is not verified (and hence is susceptible to an active MITM attack). "
-	           "In future UnrealIRCd versions this will become a fatal error!\n"
+	           "In future versions this will become a fatal error!\n"
 	           "More information about this can be found on https://www.unrealircd.org/Link_verification\n"
 	           "In short: in the configuration file, change the 'link $client {' block to use this as a password:\n"
 	           "password \"$spki_fingerprint\" { spkifp; };\n"

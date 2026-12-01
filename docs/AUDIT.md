@@ -272,7 +272,7 @@ compatibility for the old names.
 - User-Agent strings for unrealircd.org infrastructure (module repository); the module manager still uses the UnrealIRCd module repository, because the ABI is the same
 - 251 `"UnrealIRCd Team"` module-author credits, LICENSE/CREDITS text, every copyright header
 - historical references ("upgrading from UnrealIRCd 4", "UnrealIRCd 3.2.x protocol")
-- internal source file names (`unrealircdctl.c`, `unrealircd.h`), to keep upstream merges easy; ASAN log name `unrealircd_asan` (used by the crash reporter)
+- internal source file names (`unrealircdctl.c`, `unrealircd.h`), to keep upstream merges easy
 - Windows-specific code (untested; only the version define was added)
 
 ### H.3 Upstream anti-rebrand check

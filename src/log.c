@@ -1126,7 +1126,7 @@ void do_unreal_log_disk(LogLevel loglevel, const char *subsystem, const char *ev
 		}
 	}
 
-	/* In case of './unrealircd configtest': don't write to log file, only to stderr */
+	/* In case of './zenircd configtest': don't write to log file, only to stderr */
 	if (loop.config_test)
 		return;
 
@@ -1562,7 +1562,7 @@ void webhook_send_async(const char *url, const char *json_data)
 	request->http_method = HTTP_METHOD_POST;
 
 	add_nvplist(&headers, 0, "Content-Type", "application/json");
-	add_nvplist(&headers, 0, "User-Agent", "UnrealIRCd-Webhook/1.0");
+	add_nvplist(&headers, 0, "User-Agent", "ZenIRCd-Webhook/1.0");
 	request->headers = headers;
 
 	if (json_data && *json_data)

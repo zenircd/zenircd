@@ -99,7 +99,7 @@ void DeleteTempModules(void)
 		if (!strcmp(fname, ".") || !strcmp(fname, ".."))
 			continue;
 		if (!strstr(fname, ".so") && !strstr(fname, ".conf") &&
-		    (strstr(fname, "core") || strstr(fname, "unrealircd_asan.")))
+		    (strstr(fname, "core") || strstr(fname, "zenircd_asan.")))
 			continue; /* core dump or ASan log */
 		ircsnprintf(tempbuf, sizeof(tempbuf), "%s/%s", TMPDIR, fname);
 		deletetmp(tempbuf);
@@ -375,7 +375,7 @@ const char *Module_Create(const char *path_)
 
 	if (loop.config_test)
 	{
-		/* For './unrealircd configtest' we don't have to do any copying and shit */
+		/* For './zenircd configtest' we don't have to do any copying and shit */
 		tmppath = path;
 	} else
 	{
@@ -1433,7 +1433,7 @@ int callbacks_check(void)
 	{
 		unreal_log(ULOG_ERROR, "config", "NO_CLOAKING_MODULE", NULL,
 		           "No cloaking module loaded, you must load 1 of these modules:\n"
-		           "1) cloak_sha256 - if you are a new network starting with UnrealIRCd 6\n"
+		           "1) cloak_sha256 - if you are starting a new network\n"
 		           "2) cloak_md5 - the old one if migrating an existing network from UnrealIRCd 3.2/4/5\n"
 		           "3) cloak_none - if you don't want to use cloaking at all\n"
 		           "See also https://www.unrealircd.org/docs/FAQ#choose-a-cloaking-module");

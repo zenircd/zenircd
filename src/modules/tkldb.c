@@ -535,7 +535,7 @@ int read_tkldb(void)
 	}
 	if (version > tkldb_version)
 	{
-		config_warn("[tkldb] Database '%s' has version %lu while we only support %lu. Did you just downgrade UnrealIRCd? Sorry this is not suported",
+		config_warn("[tkldb] Database '%s' has version %lu while we only support %lu. Did you just downgrade ZenIRCd? Sorry this is not suported",
 		            cfg.database, (unsigned long)tkldb_version, (unsigned long)version);
 		unrealdb_close(db);
 		return 0;

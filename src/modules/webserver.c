@@ -15,14 +15,14 @@ ModuleHeader MOD_HEADER = {
 };
 
 #if CHAR_MIN < 0
- #error "In UnrealIRCd char should always be unsigned. Check your compiler"
+ #error "In ZenIRCd char should always be unsigned. Check your compiler"
 #endif
 
 /* How many seconds to wait with closing after sending the response */
 #define WEB_CLOSE_TIME 1
 
 /* The "Server: xyz" in the response */
-#define WEB_SOFTWARE "UnrealIRCd"
+#define WEB_SOFTWARE "ZenIRCd"
 
 /* Limits on incoming HTTP request headers */
 #define WEBSERVER_MAX_HEADERS             64    /* max number of headers */

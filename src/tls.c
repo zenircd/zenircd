@@ -497,7 +497,7 @@ SSL_CTX *init_ctx(TLSOptions *tlsoptions, int server)
 	{
 		unreal_log(ULOG_ERROR, "config", "TLS_CERTIFICATE_CHECK_FAILED", NULL,
 		           "There is a problem with your TLS certificate: $quality_check_error\n"
-		           "If you use the standard UnrealIRCd certificates then you can simply run './zenircd mkcert' "
+		           "If you use the standard ZenIRCd certificates then you can simply run './zenircd mkcert' "
 		           "to create and install new certificates",
 		           log_data_string("quality_check_error", errstr));
 		goto fail;

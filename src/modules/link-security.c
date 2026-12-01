@@ -270,7 +270,7 @@ CMD_FUNC(cmd_linksecurity)
 	sendtxtnumeric(client, "-");
 	sendtxtnumeric(client, "= Legend =");
 	sendtxtnumeric(client, "Higher level means better link security");
-	sendtxtnumeric(client, "Level UNKNOWN: Not an UnrealIRCd server (eg: services) or an old version (<4.0.14)");
+	sendtxtnumeric(client, "Level UNKNOWN: Not an UnrealIRCd-compatible server (eg: services) or an old version (<4.0.14)");
 	sendtxtnumeric(client, "Level 0: One or more servers linked insecurely (not using TLS)");
 	sendtxtnumeric(client, "Level 1: Servers are linked with TLS but at least one of them is not verifying certificates");
 	sendtxtnumeric(client, "Level 2: Servers linked with TLS and certificates are properly verified");

@@ -318,7 +318,7 @@ void cmd_info_send(Client *client)
 	sendnumericfmt(client, RPL_INFO, ":|");
 	sendnumericfmt(client, RPL_INFO, ":| Credits - Type /CREDITS");
 	sendnumericfmt(client, RPL_INFO, ":|");
-	sendnumericfmt(client, RPL_INFO, ":| This is an UnrealIRCd-style server");
+	sendnumericfmt(client, RPL_INFO, ":| This is a ZenIRCd server");
 	sendnumericfmt(client, RPL_INFO, ":| If you find any bugs, please report them at:");
 	sendnumericfmt(client, RPL_INFO, ":|  https://github.com/zenircd/zenircd/issues");
 	sendnumericfmt(client, RPL_INFO, ":| ZenIRCd Homepage: https://github.com/zenircd/zenircd");

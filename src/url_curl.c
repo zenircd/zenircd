@@ -416,7 +416,7 @@ void url_start_async(OutgoingWebRequest *request)
 	AddListItem(handle, downloads);
 
 	curl_easy_setopt(curl, CURLOPT_URL, handle->request->url);
-	snprintf(user_agent, sizeof(user_agent), "UnrealIRCd %s", VERSIONONLY);
+	snprintf(user_agent, sizeof(user_agent), "ZenIRCd/" ZENIRCD_VERSION " (UnrealIRCd %s)", VERSIONONLY);
 	curl_easy_setopt(curl, CURLOPT_USERAGENT, user_agent);
 	if (handle->request->store_in_file)
 	{

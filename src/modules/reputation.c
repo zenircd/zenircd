@@ -453,7 +453,7 @@ void reputation_load_db_old(void)
 	{
 		config_error("WARNING: Cannot load database %s. Error reading header. "
 		             "Database corrupt? Or are you downgrading from a newer "
-		             "UnrealIRCd version perhaps? This is not supported.",
+		             "ZenIRCd version perhaps? This is not supported.",
 		             cfg.database);
 		fclose(fd);
 		return;
@@ -526,7 +526,7 @@ int reputation_load_db_new(UnrealDB *db)
 	if (l_db_version > 2)
 	{
 		config_error("[reputation] Reputation DB is of a newer version (%ld) than supported by us (%ld). "
-		             "Did you perhaps downgrade your UnrealIRCd?",
+		             "Did you perhaps downgrade ZenIRCd?",
 		             (long)l_db_version, (long)2);
 		unrealdb_close(db);
 		return 0;

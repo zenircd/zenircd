@@ -848,11 +848,11 @@ char *mm_get_module_status_string_long(ManagedModule *m)
 	if (status == 0)
 		return "Not installed";
 	else if (status == MMMS_UNAVAILABLE)
-		return "Unavailable for your UnrealIRCd version";
+		return "Unavailable for your UnrealIRCd base version";
 	else if (status == MMMS_INSTALLED)
 		return "Installed and up to date";
 	else if (status == (MMMS_INSTALLED | MMMS_UNAVAILABLE))
-		return "Installed, an upgrade is available but not for your UnrealIRCd version";
+		return "Installed, an upgrade is available but not for your UnrealIRCd base version";
 	else if (status == (MMMS_INSTALLED | MMMS_UPGRADE_AVAILABLE))
 		return "Installed, upgrade available";
 	else if (status == (MMMS_INSTALLED | MMMS_LOCAL_VERSION_IS_NEWER))
@@ -1005,8 +1005,8 @@ void mm_list(char *searchname)
 	       "inst       : module installed\n"
 	       "inst/UPD   : module installed, upgrade available (latest version differs from yours)\n"
 	       "inst/LOCAL : module installed, local version is newer than available online (unusual!)\n"
-	       "inst/UNAV  : module installed, upgrade exists but is not available for your UnrealIRCd version (too old UnrealIRCd version?)\n"
-	       "unav       : module not available for your UnrealIRCd version\n"
+	       "inst/UNAV  : module installed, upgrade exists but is not available for your UnrealIRCd base version (too old?)\n"
+	       "unav       : module not available for your UnrealIRCd base version\n"
 	       "UNKNOWN    : module does not exist in any repository (perhaps you installed it manually?), module will be left untouched\n");
 
 	printf("\nFor more information about a particular module, use './zenircd module info name-of-module'\n\n");
@@ -1293,8 +1293,8 @@ int mm_install(int argc, char *args[], int upgrade)
 	status = mm_get_module_status(m);
 	if (status == MMMS_UNAVAILABLE)
 	{
-		fprintf(stderr, "ERROR: Module '%s' exists, but is not compatible with your UnrealIRCd version:\n"
-		                "Your UnrealIRCd version  : %s\n"
+		fprintf(stderr, "ERROR: Module '%s' exists, but is not compatible with your UnrealIRCd base version:\n"
+		                "Your UnrealIRCd base     : %s\n"
 		                "Minimum version required : %s\n",
 		        name,
 		        VERSIONONLY,
@@ -1413,7 +1413,7 @@ void mm_upgrade(int argc, char *args[])
 		       upgraded, uptodate_already);
 	}
 	if (update_unavailable)
-		printf("%d module(s) have updates but not for your UnrealIRCd version\n", update_unavailable);
+		printf("%d module(s) have updates but not for your UnrealIRCd base version\n", update_unavailable);
 	if ((n = count_unknown_modules()))
 		printf("%d module(s) are unknown/untracked\n", n);
 

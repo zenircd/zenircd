@@ -93,7 +93,7 @@ char *find_best_asan_log(void)
 	while ((dir = readdir(fd)))
 	{
 		char *fname = dir->d_name;
-		if (strstr(fname, "unrealircd_asan.") && !strstr(fname, ".so") &&
+		if (strstr(fname, "zenircd_asan.") && !strstr(fname, ".so") &&
 		    !strstr(fname, ".conf") && !strstr(fname, ".txt") &&
 		    !strstr(fname, ".done"))
 		{
@@ -611,7 +611,7 @@ int crashreport_send(char *fname)
 	}
 
 	snprintf(buf, sizeof(buf), "POST /crash.php HTTP/1.1\r\n"
-	                           "User-Agent: UnrealIRCd %s\r\n"
+	                           "User-Agent: ZenIRCd/" ZENIRCD_VERSION " (UnrealIRCd %s)\r\n"
 	                           "Host: %s\r\n"
 	                           "Connection: close\r\n"
 	                           "Accept: */*\r\n"
@@ -634,9 +634,9 @@ int crashreport_send(char *fname)
 		if (!strncmp(buf, "HTTP/1.1 403", 12))
 		{
 			printf("Your crash report was rejected automatically.\n"
-			       "This normally means your UnrealIRCd version is too old and unsupported.\n"
+			       "This normally means your ZenIRCd version is too old and unsupported.\n"
 			       "Chances are that your crash issue is already fixed in a later release.\n"
-			       "Check https://www.unrealircd.org/ for latest releases!\n");
+			       "Check https://github.com/zenircd/zenircd for the latest release!\n");
 		}
 		return 0;
 	}

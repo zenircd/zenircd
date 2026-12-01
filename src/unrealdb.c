@@ -235,8 +235,8 @@ UnrealDB *unrealdb_open(const char *filename, UnrealDBMode mode, char *secret_bl
 					/* We don't support this format, so refuse clearly */
 					unrealdb_set_error(c, UNREALDB_ERROR_HEADER,
 					                   "Unsupported version of database. Is this database perhaps created on "
-					                   "a new version of UnrealIRCd and are you trying to use it on an older "
-					                   "UnrealIRCd version? (Downgrading is not supported!)");
+					                   "a new version of ZenIRCd and are you trying to use it on an older "
+					                   "version? (Downgrading is not supported!)");
 					goto unrealdb_open_fail;
 				} else
 				{

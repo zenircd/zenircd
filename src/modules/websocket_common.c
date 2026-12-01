@@ -16,7 +16,7 @@ ModuleHeader MOD_HEADER = {
 };
 
 #if CHAR_MIN < 0
- #error "In UnrealIRCd char should always be unsigned. Check your compiler"
+ #error "In ZenIRCd char should always be unsigned. Check your compiler"
 #endif
 
 #ifndef WEBSOCKET_SEND_BUFFER_SIZE

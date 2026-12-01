@@ -30,7 +30,7 @@
  * (or at least one without known security issues).
  */
 #if ARES_VERSION < 0x010600
- #error "You have an old c-ares version on your system and/or Unreals c-ares failed to compile!"
+ #error "You have an old c-ares version on your system and/or the c-ares shipped with ZenIRCd failed to compile!"
 #endif
 
 #if defined(__GNUC__)

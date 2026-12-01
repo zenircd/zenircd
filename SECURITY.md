@@ -39,6 +39,11 @@ disclosure (for example revealing a cloaked user's IP address), privilege escala
 denial of service (crash, hang, resource exhaustion) or remote code execution.
 This includes the WebIRC/proxy trust model.
 
-Issues that require IRCOp rights, server-to-server access or editing configuration
-files are assessed case by case. Issues that require shell access as the user
-running ZenIRCd are generally not security issues.
+Issues that require IRCOp rights, JSON-RPC access or server-to-server access are
+assessed case by case, depending on impact and circumstances.
+
+Out of scope:
+- Issues that require an attacker to edit a configuration file. The configuration
+  file, and any remote includes it loads, are trusted input (as in Apache, nginx
+  and similar software).
+- Issues that require shell access as the user running ZenIRCd.

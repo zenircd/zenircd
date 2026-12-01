@@ -335,7 +335,7 @@ int sasl_capability_visible(Client *client)
 	/* Similarly, don't advertise when we are going to reject the user
 	 * due to set::outdated-tls-policy.
 	 */
-	if (IsSecure(client) && (iConf.outdated_tls_policy_user == POLICY_DENY) && outdated_tls_client(client))
+	if (client && IsSecure(client) && (iConf.outdated_tls_policy_user == POLICY_DENY) && outdated_tls_client(client))
 		return 0;
 
 	return 1;

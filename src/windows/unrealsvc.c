@@ -75,51 +75,51 @@ int main(int argc, char *argv[])
 
 		strcpy(binpath, path);
 		strcat(binpath, "\\UnrealIRCd.exe");
-		hService = CreateService(hSCManager, "UnrealIRCd", "UnrealIRCd",
+		hService = CreateService(hSCManager, "ZenIRCd", "ZenIRCd",
 		                         SERVICE_CHANGE_CONFIG, SERVICE_WIN32_OWN_PROCESS,
 		                         SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, binpath,
 		                         NULL, NULL, NULL, TEXT("NT AUTHORITY\\NetworkService"), "");
 		if (hService)
 		{
 			SERVICE_DESCRIPTION info;
-			printf("UnrealIRCd NT Service successfully installed\n");
+			printf("ZenIRCd NT Service successfully installed\n");
 			info.lpDescription = "Internet Relay Chat Server. Allows users to chat with eachother via an IRC client.";
 			uChangeServiceConfig2(hService, SERVICE_CONFIG_DESCRIPTION, &info);
 			CloseServiceHandle(hService);
 			printf("\n[!!!] IMPORTANT: By default the network service user cannot write to the \n"
-			       "UnrealIRCd 6 folder and this will make UnrealIRCd fail to boot without\n"
+			       "ZenIRCd folder and this will make ZenIRCd fail to boot without\n"
 			       "writing any meaningful error to the log files.\n"
 			       "You have two options:\n"
 			       "1) Manually grant FULL permissions to NT AUTHORITY\\NetworkService\n"
-			       "   for the UnrealIRCd 6 folder, all its subfolders and files.\n"
+			       "   for the ZenIRCd folder, all its subfolders and files.\n"
 			       "OR, easier and recommended:\n"
-			       "2) just re-run the UnrealIRCd installer and select 'Install as a service',\n"
+			       "2) just re-run the ZenIRCd installer and select 'Install as a service',\n"
 			       "   which sets all the necessary permissions automatically.\n");
 		} else
 		{
-			printf("Failed to install UnrealIRCd NT Service - %s", show_error(GetLastError()));
+			printf("Failed to install ZenIRCd NT Service - %s", show_error(GetLastError()));
 		}
 		CloseServiceHandle(hSCManager);
 		return 0;
 	} else if (!strcasecmp(argv[1], "uninstall"))
 	{
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", DELETE);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", DELETE);
 		if (DeleteService(hService))
-			printf("UnrealIRCd NT Service successfully uninstalled\n");
+			printf("ZenIRCd NT Service successfully uninstalled\n");
 		else
-			printf("Failed to uninstall UnrealIRCd NT Service - %s\n", show_error(GetLastError()));
+			printf("Failed to uninstall ZenIRCd NT Service - %s\n", show_error(GetLastError()));
 		CloseServiceHandle(hService);
 		CloseServiceHandle(hSCManager);
 		return 0;
 	} else if (!strcasecmp(argv[1], "start"))
 	{
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", SERVICE_START);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", SERVICE_START);
 		if (StartService(hService, 0, NULL))
-			printf("UnrealIRCd NT Service successfully started");
+			printf("ZenIRCd NT Service successfully started");
 		else
-			printf("Failed to start UnrealIRCd NT Service - %s", show_error(GetLastError()));
+			printf("Failed to start ZenIRCd NT Service - %s", show_error(GetLastError()));
 		CloseServiceHandle(hService);
 		CloseServiceHandle(hSCManager);
 		return 0;
@@ -127,9 +127,9 @@ int main(int argc, char *argv[])
 	{
 		SERVICE_STATUS status;
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", SERVICE_STOP);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", SERVICE_STOP);
 		ControlService(hService, SERVICE_CONTROL_STOP, &status);
-		printf("UnrealIRCd NT Service successfully stopped");
+		printf("ZenIRCd NT Service successfully stopped");
 		CloseServiceHandle(hService);
 		CloseServiceHandle(hSCManager);
 		return 0;
@@ -137,10 +137,10 @@ int main(int argc, char *argv[])
 	{
 		SERVICE_STATUS status;
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", SERVICE_STOP | SERVICE_START);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", SERVICE_STOP | SERVICE_START);
 		ControlService(hService, SERVICE_CONTROL_STOP, &status);
 		if (StartService(hService, 0, NULL))
-			printf("UnrealIRCd NT Service successfully restarted");
+			printf("ZenIRCd NT Service successfully restarted");
 		CloseServiceHandle(hService);
 		CloseServiceHandle(hSCManager);
 		return 0;
@@ -148,14 +148,14 @@ int main(int argc, char *argv[])
 	{
 		SERVICE_STATUS status;
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", SERVICE_USER_DEFINED_CONTROL);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", SERVICE_USER_DEFINED_CONTROL);
 		ControlService(hService, IRCD_SERVICE_CONTROL_REHASH, &status);
-		printf("UnrealIRCd NT Service successfully rehashed");
+		printf("ZenIRCd NT Service successfully rehashed");
 	} else if (!strcasecmp(argv[1], "config"))
 	{
 		SERVICE_STATUS status;
 		SC_HANDLE hSCManager = unreal_open_service_manager();
-		SC_HANDLE hService = OpenService(hSCManager, "UnrealIRCd", SERVICE_CHANGE_CONFIG | SERVICE_START);
+		SC_HANDLE hService = OpenService(hSCManager, "ZenIRCd", SERVICE_CHANGE_CONFIG | SERVICE_START);
 		if (argc < 3)
 		{
 			show_usage();
@@ -168,9 +168,9 @@ int main(int argc, char *argv[])
 			                                                     : SERVICE_DEMAND_START,
 			                        SERVICE_NO_CHANGE,
 			                        NULL, NULL, NULL, NULL, NULL, NULL, NULL))
-				printf("UnrealIRCd NT Service configuration changed");
+				printf("ZenIRCd NT Service configuration changed");
 			else
-				printf("UnrealIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
+				printf("ZenIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
 		} else if (!strcasecmp(argv[2], "crashrestart"))
 		{
 			SERVICE_FAILURE_ACTIONS hFailActions;
@@ -185,9 +185,9 @@ int main(int argc, char *argv[])
 				hFailActions.lpsaActions = &hAction;
 				if (uChangeServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS,
 				                          &hFailActions))
-					printf("UnrealIRCd NT Service configuration changed");
+					printf("ZenIRCd NT Service configuration changed");
 				else
-					printf("UnrealIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
+					printf("ZenIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
 			} else
 			{
 				hFailActions.dwResetPeriod = 0;
@@ -196,9 +196,9 @@ int main(int argc, char *argv[])
 				hFailActions.lpsaActions = &hAction;
 				if (uChangeServiceConfig2(hService, SERVICE_CONFIG_FAILURE_ACTIONS,
 				                          &hFailActions))
-					printf("UnrealIRCd NT Service configuration changed");
+					printf("ZenIRCd NT Service configuration changed");
 				else
-					printf("UnrealIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
+					printf("ZenIRCd NT Service configuration change failed - %s", show_error(GetLastError()));
 			}
 		} else
 		{

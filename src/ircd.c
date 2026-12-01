@@ -297,8 +297,8 @@ static int bad_command(const char *argv0)
 	if (!IsService)
 	{
 		MessageBox(NULL,
-		           "Usage: UnrealIRCd [-f configfile]\n",
-		           "UnrealIRCD/32", MB_OK);
+		           "Usage: ZenIRCd [-f configfile]\n",
+		           "ZenIRCd", MB_OK);
 	}
 #endif
 	return (-1);
@@ -571,7 +571,7 @@ int InitUnrealIRCd(int argc, char *argv[])
 	SetupEvents();
 
 #ifdef _WIN32
-	CreateMutex(NULL, FALSE, "UnrealMutex");
+	CreateMutex(NULL, FALSE, "ZenIRCdMutex");
 	SetErrorMode(SEM_FAILCRITICALERRORS);
 #endif
 #if !defined(_WIN32) && !defined(_AMIGA)
@@ -646,7 +646,7 @@ int InitUnrealIRCd(int argc, char *argv[])
 		if (!IsService)
 		{
 			MessageBox(NULL, strerror(GetLastError()),
-			           "UnrealIRCD/32: chdir()", MB_OK);
+			           "ZenIRCd: chdir()", MB_OK);
 		}
  #endif
 		exit(-1);
@@ -704,7 +704,7 @@ int InitUnrealIRCd(int argc, char *argv[])
 				if (!IsService)
 				{
 					MessageBox(NULL, version,
-					           "UnrealIRCD/Win32 version", MB_OK);
+					           "ZenIRCd Windows version", MB_OK);
 				}
 #endif
 				exit(0);
@@ -730,7 +730,7 @@ int InitUnrealIRCd(int argc, char *argv[])
 				{
 					MessageBox(NULL,
 					           "DEBUGMODE must be defined for -x option",
-					           "UnrealIRCD/32", MB_OK);
+					           "ZenIRCd", MB_OK);
 				}
  #endif
 				exit(0);

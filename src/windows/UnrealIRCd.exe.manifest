@@ -2,7 +2,7 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
 <assemblyIdentity
     processorArchitecture="amd64"
-    name="UnrealIRCd.UnrealIRCd.6"
+    name="ZenIRCd.ZenIRCd"
     version="6.2.8.0"
     type="win32"
 />

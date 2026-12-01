@@ -286,7 +286,7 @@ LONG __stdcall ExceptionFilter(EXCEPTION_POINTERS *e)
 	        GetException(e->ExceptionRecord->ExceptionCode), backupbuf,
 	        GetRegisters(e->ContextRecord), StackTrace(e));
 
-	sprintf(text, "UnrealIRCd has encountered a fatal error. Debugging information has been dumped to %s.", file);
+	sprintf(text, "ZenIRCd has encountered a fatal error. Debugging information has been dumped to %s.", file);
 	fclose(fd);
 
 #ifndef NOMINIDUMP
@@ -307,7 +307,7 @@ LONG __stdcall ExceptionFilter(EXCEPTION_POINTERS *e)
 
 				if (pDump(GetCurrentProcess(), GetCurrentProcessId(), hDump, MiniDumpWithIndirectlyReferencedMemory, &ExInfo, NULL, NULL))
 				{
-					sprintf(text, "UnrealIRCd has encountered a fatal error. Debugging information has been dumped to %s and %s.", file, minidumpf);
+					sprintf(text, "ZenIRCd has encountered a fatal error. Debugging information has been dumped to %s and %s.", file, minidumpf);
 				}
 				CloseHandle(hDump);
 			}
@@ -336,7 +336,7 @@ LONG __stdcall ExceptionFilter(EXCEPTION_POINTERS *e)
 
 		if (fd)
 		{
-			fprintf(fd, "UnrealIRCd has encountered a fatal error. Debugging information "
+			fprintf(fd, "ZenIRCd has encountered a fatal error. Debugging information "
 			            "has been dumped to unrealircd.%d.core, please file a bug and upload "
 			            "this file to https://bugs.unrealircd.org/.",
 			        getpid());

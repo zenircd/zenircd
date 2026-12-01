@@ -314,7 +314,7 @@ LRESULT CALLBACK FromFileDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 				ft.chrg.cpMax = -1;
 			}
 			if (SendMessage(hRich, EM_FINDTEXTEX, flags, (LPARAM)&ft) == -1)
-				MessageBox(NULL, "UnrealIRCd has finished searching the document",
+				MessageBox(NULL, "ZenIRCd has finished searching the document",
 				           "Find", MB_ICONINFORMATION | MB_OK);
 			else
 			{
@@ -338,9 +338,9 @@ LRESULT CALLBACK FromFileDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 			HWND hWnd = GetDlgItem(hDlg, IDC_TEXT), hTip;
 			file = (unsigned char *)lParam;
 			if (file)
-				wsprintf(szText, "UnrealIRCd Editor - %s", file);
+				wsprintf(szText, "ZenIRCd Editor - %s", file);
 			else
-				strcpy(szText, "UnrealIRCd Editor - New File");
+				strcpy(szText, "ZenIRCd Editor - New File");
 			SetWindowText(hDlg, szText);
 			lpfnOldWndProc = (FARPROC)SetWindowLongPtr(hWnd, GWLP_WNDPROC, (LONG_PTR)RESubClassFunc);
 			hTool = DrawToolbar(hInst, hDlg);
@@ -673,7 +673,7 @@ LRESULT CALLBACK FromFileDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 				if (SendMessage(GetDlgItem(hDlg, IDC_TEXT), EM_GETMODIFY, 0, 0) != 0)
 				{
 					sprintf(text, "The text in the %s file has changed.\r\n\r\nDo you want to save the changes?", file ? file : "new");
-					ans = MessageBox(hDlg, text, "UnrealIRCd", MB_YESNOCANCEL | MB_ICONWARNING);
+					ans = MessageBox(hDlg, text, "ZenIRCd", MB_YESNOCANCEL | MB_ICONWARNING);
 					if (ans == IDNO)
 						newfile = TRUE;
 					if (ans == IDCANCEL)
@@ -689,7 +689,7 @@ LRESULT CALLBACK FromFileDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 				{
 					unsigned char szText[256];
 					file = NULL;
-					strcpy(szText, "UnrealIRCd Editor - New File");
+					strcpy(szText, "ZenIRCd Editor - New File");
 					SetWindowText(hDlg, szText);
 					SetWindowText(GetDlgItem(hDlg, IDC_TEXT), NULL);
 				}
@@ -740,7 +740,7 @@ LRESULT CALLBACK FromFileDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 			if (SendMessage(GetDlgItem(hDlg, IDC_TEXT), EM_GETMODIFY, 0, 0) != 0)
 			{
 				sprintf(text, "The text in the %s file has changed.\r\n\r\nDo you want to save the changes?", file ? file : "new");
-				ans = MessageBox(hDlg, text, "UnrealIRCd", MB_YESNOCANCEL | MB_ICONWARNING);
+				ans = MessageBox(hDlg, text, "ZenIRCd", MB_YESNOCANCEL | MB_ICONWARNING);
 				if (ans == IDNO)
 					EndDialog(hDlg, TRUE);
 				if (ans == IDCANCEL)

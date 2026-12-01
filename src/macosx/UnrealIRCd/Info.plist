@@ -9,11 +9,13 @@
 	<key>CFBundleIconFile</key>
 	<string></string>
 	<key>CFBundleIdentifier</key>
-	<string>com.unrealircd.$(PRODUCT_NAME:rfc1034identifier)</string>
+	<string>com.zenircd.ZenIRCd</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>ZenIRCd</string>
+	<key>CFBundleDisplayName</key>
+	<string>ZenIRCd</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

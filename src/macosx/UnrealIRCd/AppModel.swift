@@ -79,8 +79,8 @@ class AppModel : ChangeNotifierDelegate
     func modelChanged(model: ChangeNotifier)
     {
         let daemonStatus = daemonModel.isRunning
-        mainMenu.itemWithTitle("Start UnrealIRCd")?.enabled = !daemonStatus
-        mainMenu.itemWithTitle("Stop UnrealIRCd")?.enabled = daemonStatus
+        mainMenu.itemWithTitle("Start ZenIRCd")?.enabled = !daemonStatus
+        mainMenu.itemWithTitle("Stop ZenIRCd")?.enabled = daemonStatus
     }
     
 }

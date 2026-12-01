@@ -1,5 +1,5 @@
 #
-# UnrealIRCd Makefile for Windows
+# ZenIRCd Makefile for Windows (based on UnrealIRCd's)
 # Originally written by codemastr
 #
 

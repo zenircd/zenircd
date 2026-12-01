@@ -38,7 +38,7 @@ END
 
 FROMVAR DIALOG 0, 0, 418, 183
 STYLE DS_SETFONT | DS_MODALFRAME | DS_3DLOOK | DS_CENTER | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
-CAPTION "UnrealIRCd License"
+CAPTION "ZenIRCd License"
 FONT 8, "MS Sans Serif"
 BEGIN
     DEFPUSHBUTTON   "OK",IDOK,184,162,50,14
@@ -57,12 +57,12 @@ BEGIN
     CONTROL         "info@unrealircd.org",IDC_EMAIL,"Button",BS_OWNERDRAW,51,30,110,8
     LTEXT           "Or visit us on the web at",IDC_STATIC,14,40,78,8
     CONTROL         "https://www.unrealircd.org",IDC_URL,"Button",BS_OWNERDRAW,93,40,86,8
-    LTEXT           "Thank you for choosing UnrealIRCd :)",IDC_STATIC,98,55,121,9
+    LTEXT           "Thank you for choosing ZenIRCd :)",IDC_STATIC,98,55,121,9
 END
 
 FROMFILE DIALOG 0, 0, 418, 224
 STYLE DS_SETFONT | DS_MODALFRAME | DS_3DLOOK | DS_CENTER | WS_MAXIMIZEBOX | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
-CAPTION "UnrealIRCd Configuration File"
+CAPTION "ZenIRCd Configuration File"
 FONT 8, "MS Sans Serif"
 BEGIN
     CONTROL         "",IDC_TEXT,"RichEdit20A",ES_MULTILINE | ES_AUTOHSCROLL | ES_WANTRETURN | WS_BORDER | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP,0,17,418,194
@@ -70,7 +70,7 @@ END
 
 STATUS DIALOGEX 0, 0, 318, 169
 STYLE DS_SETFONT | DS_MODALFRAME | DS_3DLOOK | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "UnrealIRCd Status"
+CAPTION "ZenIRCd Status"
 FONT 8, "MS Sans Serif", 0, 0, 0x1
 BEGIN
     CONTROL         "Tree1",IDC_TREE,"SysTreeView32",TVS_HASBUTTONS | TVS_HASLINES | TVS_DISABLEDRAGDROP | WS_BORDER | WS_TABSTOP,13,16,100,125
@@ -296,8 +296,8 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "none"
             VALUE "FileVersion", "3.2"
-            VALUE "InternalName", "UnrealIRCd"
-            VALUE "ProductName", "UnrealIRCd"
+            VALUE "InternalName", "ZenIRCd"
+            VALUE "ProductName", "ZenIRCd"
             VALUE "ProductVersion", "1.0"
         END
     END

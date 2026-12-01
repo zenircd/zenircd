@@ -110,12 +110,12 @@ VOID WINAPI ServiceMain(DWORD dwArgc, LPTSTR *lpszArgv)
 	chdir(path);
 
 	/* Go one level up, since we are currently in the bin\ subdir
-	 * and we want to be in (f.e.) "C:\Program Files\UnrealIRCd 6"
+	 * and we want to be in (f.e.) "C:\Program Files\ZenIRCd"
 	 */
 	chdir("..");
 
 	/* Register the service controller */
-	IRCDStatusHandle = RegisterServiceCtrlHandler("UnrealIRCd", IRCDCtrlHandler);
+	IRCDStatusHandle = RegisterServiceCtrlHandler("ZenIRCd", IRCDCtrlHandler);
 
 	GetOSName(OSName);
 

@@ -174,7 +174,7 @@ int DoCloseUnreal(HWND hWnd)
 
 int AskCloseUnreal(HWND hWnd)
 {
-	if (MessageBox(hWnd, "Close UnrealIRCd?", "Are you sure?", MB_YESNO | MB_ICONQUESTION) == IDNO)
+	if (MessageBox(hWnd, "Close ZenIRCd?", "Are you sure?", MB_YESNO | MB_ICONQUESTION) == IDNO)
 		return 0;
 	DoCloseUnreal(hWnd);
 	exit(0);
@@ -188,13 +188,13 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	HICON hIcon;
 	SC_HANDLE hService, hSCManager;
 	SERVICE_TABLE_ENTRY DispatchTable[] = {
-	    {"UnrealIRCd", ServiceMain},
+	    {"ZenIRCd", ServiceMain},
 	    {0, 0},
 	};
 	DWORD need;
 
 	/* Go one level up, since we are currently in the bin\ subdir
-	 * and we want to be in (f.e.) "C:\Program Files\UnrealIRCd 6"
+	 * and we want to be in (f.e.) "C:\Program Files\ZenIRCd"
 	 */
 	chdir("..");
 
@@ -202,7 +202,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 	/* Check if we are running as a service... */
 	hSCManager = OpenSCManager(NULL, NULL, SC_MANAGER_CONNECT);
-	if ((hService = OpenService(hSCManager, "UnrealIRCd", SC_MANAGER_CONNECT)))
+	if ((hService = OpenService(hSCManager, "ZenIRCd", SC_MANAGER_CONNECT)))
 	{
 		int save_err = 0;
 		StartServiceCtrlDispatcher(DispatchTable);
@@ -258,7 +258,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 	if (InitUnrealIRCd(__argc, __argv) != 1)
 	{
-		MessageBox(NULL, "UnrealIRCd has failed to initialize in InitUnrealIRCd()", "UnrealIRCD Initalization Error", MB_OK);
+		MessageBox(NULL, "ZenIRCd has failed to initialize in InitUnrealIRCd()", "ZenIRCd Initialization Error", MB_OK);
 		return FALSE;
 	}
 	ShowWindow(hWnd, SW_SHOW);
@@ -512,10 +512,10 @@ LRESULT CALLBACK MainDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 
 			if (!loop.booted)
 			{
-				MessageBox(NULL, "UnrealIRCd not booted due to configuration errors. "
+				MessageBox(NULL, "ZenIRCd not booted due to configuration errors. "
 				                 "Check other window for error details. Then close that window, "
-				                 "fix the errors and start UnrealIRCd again.",
-				           "UnrealIRCd not started",
+				                 "fix the errors and start ZenIRCd again.",
+				           "ZenIRCd not started",
 				           MB_OK);
 				return FALSE;
 			}
@@ -577,7 +577,7 @@ LRESULT CALLBACK MainDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 
 LRESULT CALLBACK LicenseDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
-	return FromVarDLG(hDlg, message, wParam, lParam, "UnrealIRCd License", gnulicense);
+	return FromVarDLG(hDlg, message, wParam, lParam, "ZenIRCd License", gnulicense);
 }
 
 LRESULT CALLBACK InfoDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
@@ -691,7 +691,7 @@ LRESULT CALLBACK FromFileReadDLG(HWND hDlg, UINT message, WPARAM wParam, LPARAM 
 			unsigned char szText[256];
 			struct stat sb;
 			HWND hWnd = GetDlgItem(hDlg, IDC_TEXT), hTip;
-			StringCbPrintf(szText, sizeof(szText), "UnrealIRCd Viewer - %s", (unsigned char *)lParam);
+			StringCbPrintf(szText, sizeof(szText), "ZenIRCd Viewer - %s", (unsigned char *)lParam);
 			SetWindowText(hDlg, szText);
 			lpfnOldWndProc = (FARPROC)SetWindowLongPtr(hWnd, GWLP_WNDPROC, (LONG_PTR)RESubClassFunc);
 			if ((fd = open((unsigned char *)lParam, _O_RDONLY | _O_BINARY)) != -1)

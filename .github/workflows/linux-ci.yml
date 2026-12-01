@@ -100,10 +100,22 @@ jobs:
       # format slightly differently (which would cause false failures).
       # This must match the version developers use, see also the comment
       # at the top of the .clang-format file.
+      #
+      # The LLVM apt signing key is checked against its pinned fingerprint
+      # (as published on https://apt.llvm.org/) before apt trusts it, and it
+      # is trusted for the LLVM repository only (signed-by).
       - name: Install clang-format 21
+        env:
+          LLVM_KEY_FPR: 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
         run: |
-          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt-llvm-org.asc >/dev/null
-          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm21.list
+          wget -qO /tmp/apt-llvm-org.asc https://apt.llvm.org/llvm-snapshot.gpg.key
+          fpr="$(gpg --show-keys --with-colons /tmp/apt-llvm-org.asc | awk -F: '$1 == "fpr" { print $10; exit }')"
+          if [ "$fpr" != "$LLVM_KEY_FPR" ]; then
+            echo "::error::LLVM apt key fingerprint is '$fpr', expected '$LLVM_KEY_FPR'"
+            exit 1
+          fi
+          sudo install -D -m 0644 /tmp/apt-llvm-org.asc /etc/apt/keyrings/apt-llvm-org.asc
+          echo "deb [signed-by=/etc/apt/keyrings/apt-llvm-org.asc] http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm21.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-format-21
 

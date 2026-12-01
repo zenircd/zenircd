@@ -71,8 +71,8 @@
 #define Rh          BASE_VERSION
 #define VERSIONONLY PATCH1 PATCH2 PATCH3 PATCH4 PATCH5 PATCH6 PATCH7
 
-/* ZenIRCd: the full version string, eg "ZenIRCd-0.1.0", is our own version.
- * UPSTREAMVERSION is the UnrealIRCd release this tree is based on, eg "UnrealIRCd-6.2.7.1".
+/* ZenIRCd: the full version string, eg "ZenIRCd-0.0.1", is our own version.
+ * UPSTREAMVERSION is the UnrealIRCd release this tree is based on, eg "UnrealIRCd-6.2.8".
  */
 #define IRCDTOTALVERSION BASE_VERSION "-" ZENIRCD_VERSION PATCH8 PATCH9
 #define UPSTREAMVERSION  UPSTREAM_NAME "-" VERSIONONLY

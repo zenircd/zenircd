@@ -81,6 +81,6 @@
 /* ZenIRCd version number. Keep in sync with AC_INIT in configure.ac.
  * NOTE: the ZenIRCd Windows build is untested.
  */
-#define ZENIRCD_VERSION "0.1.0"
+#define ZENIRCD_VERSION "0.0.1"
 
 #endif

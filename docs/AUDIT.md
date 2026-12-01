@@ -252,8 +252,8 @@ compatibility for the old names.
 
 | Area | Change | Files |
 |---|---|---|
-| Version | `BASE_VERSION` "ZenIRCd"; `ZENIRCD_VERSION` from `AC_INIT` (0.1.0); `IRCDTOTALVERSION` = `ZenIRCd-0.1.0` now defined once; `UPSTREAMVERSION` = `UnrealIRCd-6.2.7.1` at the time; `UnrealIRCd-6.2.8-git` since the 2026-11-08 sync to upstream `89acd7d5e` | `include/common.h`, `include/version.h`, `configure.ac`, `include/windows/setup.h` |
-| VERSION / 002 / 004 / SINFO software | `ZenIRCd-0.1.0` | (derived from `version`) |
+| Version | `BASE_VERSION` "ZenIRCd"; `ZENIRCD_VERSION` from `AC_INIT` (0.0.1); `IRCDTOTALVERSION` = `ZenIRCd-0.0.1` now defined once; `UPSTREAMVERSION` = `UnrealIRCd-6.2.7.1` at the time; `UnrealIRCd-6.2.8-git` since the 2026-11-08 sync to upstream `89acd7d5e` | `include/common.h`, `include/version.h`, `configure.ac`, `include/windows/setup.h` |
+| VERSION / 002 / 004 / SINFO software | `ZenIRCd-0.0.1` | (derived from `version`) |
 | Banner, /INFO, /CREDITS header | ZenIRCd, with "based on UnrealIRCd 6.2.7.1" and credit to the UnrealIRCd developers | `src/ircd.c`, `src/serv.c`, `src/version.c.SH` |
 | Startup logo | new ZenIRCd logo (see H.3) | `src/version.c.SH`, `src/hash.c` |
 | Self-referencing messages | strings where the daemon refers to itself now say "ZenIRCd" (69 changed lines in `src/`, excluding the crash reporter and logo) | `src/*.c`, `src/modules/*.c` |
@@ -306,6 +306,6 @@ Atheme 187/187, DB 14/14, no sanitizer reports. Servers were started as `bin/zen
 - Scripts, cron jobs and systemd units that read `data/unrealircd.pid` must use `data/zenircd.pid`.
 - `./unrealircd …` and `bin/unrealircd` keep working (symlinks). New installs default to `~/zenircd-server`.
 - An existing `conf/unrealircd.conf` keeps working. Renaming it to `zenircd.conf` is recommended.
-- Linked UnrealIRCd servers and services see `ZenIRCd-0.1.0` in VERSION/SINFO. Nothing in the
+- Linked UnrealIRCd servers and services see `ZenIRCd-0.0.1` in VERSION/SINFO. Nothing in the
   link protocol changes. **[TO VERIFY in Phase 5]** against ZEnet's actual services and
   monitoring scripts, in case any of them parse the version string.

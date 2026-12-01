@@ -77,7 +77,7 @@ Any code adapted from other projects must be checked for license compatibility, 
 
 - **Phase 0** (secure baseline): complete. Baseline is UnrealIRCd 6.2.7.1 plus upstream fix `f9a64a887`.
 - **Phase 1** (technical audit): draft in [AUDIT.md](AUDIT.md), awaiting acceptance.
-- **Phase 2** (identity): ZenIRCd 0.1.0 naming applied at the maintainer's request (see AUDIT.md Part H).
+- **Phase 2** (identity): ZenIRCd naming applied at the maintainer's request (see AUDIT.md Part H).
 
 See TODO.md for details.
 

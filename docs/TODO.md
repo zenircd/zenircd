@@ -96,7 +96,7 @@ Goal: smallest safe changes that give the project its own identity while preserv
 
 *Started 2026-11-08 at the maintainer's request, before formal acceptance of the Phase 1 audit (scope decided by the maintainer: branding + binary/paths + docs).*
 
-- [x] Decide versioning scheme — `ZenIRCd-0.1.0`; upstream base recorded separately (`UPSTREAMVERSION`, e.g. UnrealIRCd 6.2.7.1)
+- [x] Decide versioning scheme — `ZenIRCd-0.0.1` (first chosen as 0.1.0, reset to 0.0.1 on 2026-12-01); upstream base recorded separately (`UPSTREAMVERSION`, e.g. UnrealIRCd 6.2.7.1)
 - [x] Change daemon self-identification (version strings, `VERSION` reply, startup banners, logs, administrative output)
 - [x] Update any internal version / package name constants that are safe to change — protocol/ABI/DB identifiers deliberately kept (AUDIT.md Part F)
 - [x] Ensure clear permanent attribution to UnrealIRCd remains visible — banner, /INFO, /CREDITS, README

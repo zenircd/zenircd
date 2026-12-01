@@ -20,7 +20,7 @@ export TESTS_UNREALIRCD_DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
 # applied on top. Those patches may ONLY update expectations for behaviour that
 # ZenIRCd changes on purpose (e.g. its name), or ADD new regression tests.
 # They must never skip, disable or weaken a test.
-TESTS_REF="${TESTS_REF:-8043c407497b3ea465cef9ed2e759f14d5079ad6}"
+TESTS_REF="${TESTS_REF:-de5c5e36a4be2df89558cbc057fc1f7d4e895b45}"
 PATCHDIR="$(pwd)/extras/build-tests/unrealircd-tests-patches"
 
 # Install 'unrealircd-tests'

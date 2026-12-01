@@ -1,6 +1,6 @@
 ZenIRCd: add regression test tests/chanmodes/delayjoin_quit_nick.
 
-Applies to unrealircd-tests commit 8043c407497b3ea465cef9ed2e759f14d5079ad6
+Applies to unrealircd-tests commit de5c5e36a4be2df89558cbc057fc1f7d4e895b45
 (branch unreal60), after 0001. Adds a test only; nothing existing is changed.
 
 Covers QUIT and NICK of hidden (+D) and visible members, for local and remote

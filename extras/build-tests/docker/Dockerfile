@@ -30,7 +30,7 @@ WORKDIR /home/ircd
 # Services are built first, at the versions pinned by unrealircd-tests, so that
 # source changes only rebuild the ZenIRCd layer. Keep TESTS_REF in sync with
 # extras/build-tests/nix/run-tests.
-ARG TESTS_REF=8043c407497b3ea465cef9ed2e759f14d5079ad6
+ARG TESTS_REF=de5c5e36a4be2df89558cbc057fc1f7d4e895b45
 RUN git clone -q --branch unreal60 https://github.com/unrealircd/unrealircd-tests.git /home/ircd/t \
     && git -C /home/ircd/t -c advice.detachedHead=false checkout -q "$TESTS_REF"
 # Every long step is time-limited and file writes are capped at ~2 GB, so a hang

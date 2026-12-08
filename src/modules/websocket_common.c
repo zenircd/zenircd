@@ -379,7 +379,7 @@ int _websocket_create_packet_ex(int opcode, char **buf, int *len, char *sendbuf,
 	do
 	{
 		/* Find next \r or \n */
-		for (s2 = s; *s2 && (s2 <= lastbyte); s2++)
+		for (s2 = s; (s2 <= lastbyte) && *s2; s2++)
 		{
 			if ((*s2 == '\n') || (*s2 == '\r'))
 				break;
@@ -445,7 +445,7 @@ int _websocket_create_packet_ex(int opcode, char **buf, int *len, char *sendbuf,
 		bytes_in_sendbuf += bytes_single_frame;
 
 		/* Advance source pointer and skip all trailing \n and \r */
-		for (s = s2; *s && (s <= lastbyte) && ((*s == '\n') || (*s == '\r')); s++)
+		for (s = s2; (s <= lastbyte) && *s && ((*s == '\n') || (*s == '\r')); s++)
 			;
 	} while (s <= lastbyte);
 

@@ -204,7 +204,7 @@ void url_start_async(OutgoingWebRequest *request)
 	}
 	if (!url_parse(actual_url, &host, &port, &username, &password, &document))
 	{
-		https_cancel(handle, "Failed to parse HTTP url");
+		https_cancel(handle, "Failed to parse HTTP url (invalid or too long)");
 		return;
 	}
 
@@ -525,6 +525,10 @@ int url_parse(const char *url, char **hostname, int *port, char **username, char
 	if (!p)
 		return 0;
 
+	/* Refuse if too long: truncating would fetch a different document */
+	if ((p - url >= sizeof(hostbuf)) || (strlen(p) >= sizeof(documentbuf)))
+		return 0;
+
 	strlncpy(hostbuf, url, sizeof(hostbuf), p - url);
 
 	strlcpy(documentbuf, p, sizeof(documentbuf));
@@ -676,7 +680,14 @@ void https_receive_response(int fd, int revents, void *data)
 	n = SSL_read(handle->ssl, readbuf, sizeof(readbuf) - 1);
 	if (n == 0)
 	{
-		/* Graceful close */
+		/* Graceful close. With chunked encoding we finish at the last chunk
+		 * (size 0), so if we get here then the response is incomplete.
+		 */
+		if (handle->got_response && (handle->transfer_encoding == TRANSFER_ENCODING_CHUNKED))
+		{
+			https_cancel(handle, "Connection closed before the end of the response");
+			return;
+		}
 		https_done(handle);
 		return;
 	}
@@ -1016,6 +1027,15 @@ int https_handle_response_body(Download *handle, char *readbuf, int pktsize)
 			}
 			buf[i] = '\0'; /* cut at LF */
 			i++; /* point to next data */
+			if (!isxdigit(*buf))
+			{
+				/* Without this check strtoll() would return 0, which means
+				 * "last chunk", and we would accept an incomplete response.
+				 */
+				https_cancel(handle, "Invalid chunk size line");
+				safe_free(free_this_buffer);
+				return 0;
+			}
 			errno = 0;
 			handle->chunk_remaining = strtoll(buf, NULL, 16);
 			if (errno == ERANGE)

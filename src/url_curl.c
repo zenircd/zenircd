@@ -485,6 +485,15 @@ void url_start_async(OutgoingWebRequest *request)
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1);
 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, handle->request->max_redirects);
 #endif
+	/* Never let a redirect downgrade https:// to an insecure protocol */
+	if (!strncasecmp(handle->request->url, "https://", 8))
+	{
+#if LIBCURL_VERSION_NUM >= 0x075500
+		curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#elif LIBCURL_VERSION_NUM >= 0x071304
+		curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+#endif
+	}
 
 	curl_multi_add_handle(multihandle, curl);
 }

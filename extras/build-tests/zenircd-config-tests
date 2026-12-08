@@ -62,6 +62,11 @@ expect_config rpc_user_without_class reject "missing the ::rpc-class" \
 expect_config rpc_user_with_class accept "" \
 	'rpc-user zenircdtest { match { ip 127.0.0.1; } password "zenircd-config-test"; rpc-class full; }'
 
+# A remote include with a URL that is too long for the built-in https client
+# must be refused, not shortened (which would fetch a different file).
+expect_config include_url_too_long reject "invalid or too long" \
+	"include \"https://127.0.0.1/$(printf 'a%.0s' {1..600}).conf\";"
+
 if [ $FAILED -ne 0 ]; then
 	echo "ZenIRCd config tests FAILED"
 	exit 1

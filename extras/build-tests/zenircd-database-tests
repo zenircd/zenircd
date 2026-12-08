@@ -2,7 +2,7 @@
 #
 # ZenIRCd database tests: boots the server with a small ban database (tkl.db
 # format) and checks that stopping it during startup does not touch the file,
-# that a normal stop saves it, and that damaged encrypted files are refused.
+# that a normal stop and /RESTART save it, and that damaged encrypted files are refused.
 #
 # Run by extras/build-tests/nix/run-tests. Needs the configured source tree,
 # to build a small module that sends SIGTERM at exactly the wrong moment.
@@ -162,8 +162,92 @@ ok=0
 grep -q "Re-added 1 " "$TMP/out" && ok=1
 result encrypted_read $ok
 
+# /RESTART: a ban that was just added must be saved, and be there afterwards
+# (the default operclasses do not allow /RESTART)
+write_config 'operclass dbtest { permissions { server; server-ban; client; } }' \
+	'oper dbtest { mask *; password "dbtestpass"; operclass dbtest; class clients; }' \
+	'set { plaintext-policy { oper allow; } anti-flood { everyone { connect-flood 100:10; } } }'
+cat >"$TMP/restart.py" <<'EOP'
+import socket, sys, time
+
+
+class Client:
+    def __init__(self, nick):
+        for _ in range(150):
+            try:
+                self.s = socket.create_connection(("127.0.0.1", 16667), timeout=30)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("cannot connect")
+        self.buf = b""
+        self.send("NICK " + nick)
+        self.send("USER test 0 * :test")
+        self.until(" 001 ")
+
+    def send(self, line):
+        self.s.sendall(line.encode() + b"\r\n")
+
+    def until(self, *wanted):
+        """Read until a line contains one of the texts, return all lines"""
+        lines = []
+        while True:
+            while b"\n" in self.buf:
+                line, self.buf = self.buf.split(b"\n", 1)
+                line = line.decode(errors="replace").strip()
+                print("<", line)
+                lines.append(line)
+                if line.startswith("PING "):
+                    self.send("PONG " + line[5:])
+                if any(w in line for w in wanted):
+                    return lines
+            data = self.s.recv(4096)
+            if not data:
+                sys.exit("connection closed, wanted " + repr(wanted))
+            self.buf += data
+
+    def oper(self):
+        self.send("OPER dbtest dbtestpass")
+        self.until(" 381 ")
+
+
+def has_ban(client):
+    client.send("STATS gline")
+    return any("192.0.2.88" in line for line in client.until(" 219 "))
+
+
+c = Client("before")
+c.oper()
+c.send("GLINE *@192.0.2.88 1d :restart test")
+c.send("PING sync")
+c.until("PONG")
+if not has_ban(c):
+    sys.exit("ban was not added")
+c.send("RESTART")
+try:
+    while data := c.s.recv(4096):
+        print("<", data.decode(errors="replace").strip(), flush=True)
+except ConnectionResetError:
+    pass
+c = Client("after")
+c.oper()
+if not has_ban(c):
+    sys.exit("BAN LOST after /RESTART")
+print("ban still present after /RESTART")
+EOP
+rm -f "$DB"
+timeout -s KILL 120 "$IRCD" -F -f "$(basename "$CONF")" >"$TMP/server.out" 2>&1 &
+pid=$!
+ok=0
+timeout 100 python3 "$TMP/restart.py" >"$TMP/out" 2>&1 && ok=1
+kill -TERM $pid 2>/dev/null
+wait $pid
+result restart_saves_bans $ok
+
 # Damaged headers: 32 bytes of text, then 16 bit kdf, t_cost, m_cost, p_cost,
 # saltlen, 16 bytes of salt, cipher, keylen.
+write_config 'set { tkldb { db-secret "dbtest"; } }'
 damaged() { # <name> <offset> <value>
 	local ok=0
 	cp "$TMP/crypted.db" "$DB"

@@ -53,6 +53,7 @@ clients and configuration files.
   be redirected to an insecure protocol.
 * Stopping the server while it is still starting no longer overwrites
   the saved bans and other databases with empty ones.
+* `/RESTART` saves the bans and other databases before restarting.
 * An empty filename in `set::geoip-mmdb`, `set::geoip-classic` or
   `set::geoip-csv` gives a config error instead of a crash, and a damaged
   header in an encrypted database is refused instead of hanging the server.

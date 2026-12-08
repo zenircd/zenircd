@@ -2856,6 +2856,14 @@ void server_reboot(const char *mesg)
 	list_for_each_entry(client, &lclient_list, lclient_node)
 		(void)send_queued(client);
 
+#ifndef _WIN32
+	/* Unload all modules, so they save their databases. This must be done here,
+	 * since execv() does not return if all goes well.
+	 */
+	loop.terminating = 1;
+	unload_all_modules();
+#endif
+
 	/*
 	 * ** fd 0 must be 'preserved' if either the -d or -i options have
 	 * ** been passed to us before restarting.
@@ -2879,10 +2887,8 @@ void server_reboot(const char *mesg)
 		CleanUp();
 		WinExec(cmdLine, SW_SHOWDEFAULT);
 	}
-#endif
 	loop.terminating = 1;
 	unload_all_modules();
-#ifdef _WIN32
 	if (IsService)
 	{
 		SERVICE_STATUS status;
@@ -2899,9 +2905,9 @@ void server_reboot(const char *mesg)
 		IRCDStatus.dwCurrentState = SERVICE_STOPPED;
 		SetServiceStatus(IRCDStatusHandle, &IRCDStatus);
 		ExitProcess(0);
-	} else
+	}
 #endif
-		exit(-1);
+	exit(-1);
 }
 
 /** Check if at least 'minimum' seconds passed by since last run.

@@ -63,4 +63,7 @@ fi
 # ZenIRCd remote include tests (good and broken https downloads)
 "$PATCHDIR/../zenircd-remote-include-tests" || exit 1
 
+# ZenIRCd database tests (SIGTERM during startup, damaged database headers)
+"$PATCHDIR/../zenircd-database-tests" || exit 1
+
 echo "If you also want to run the SSL/TLS tests, see extras/tests/tls/tls-tests"

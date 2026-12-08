@@ -51,6 +51,11 @@ clients and configuration files.
   that is too long now give an error, instead of loading a partial
   or wrong file. In builds with libcurl, an `https://` URL can no longer
   be redirected to an insecure protocol.
+* Stopping the server while it is still starting no longer overwrites
+  the saved bans and other databases with empty ones.
+* An empty filename in `set::geoip-mmdb`, `set::geoip-classic` or
+  `set::geoip-csv` gives a config error instead of a crash, and a damaged
+  header in an encrypted database is refused instead of hanging the server.
 * The CA certificate bundle is newer (curl, 2026-12-03). It no longer
   trusts five root certificates that Mozilla removed: Buypass Class 2 and
   Class 3, QuoVadis Root CA 1 G3 and 3 G3, and Certigna Root CA.

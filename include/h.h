@@ -29,6 +29,7 @@
 #include "fdlist.h"
 
 extern int dorehash, dorestart, doreloadcert;
+extern volatile sig_atomic_t doterminate, main_loop_started;
 #ifndef _WIN32
 extern char **myargv;
 #else
@@ -48,6 +49,7 @@ extern void s_rehash();
 extern void s_reloadcert();
 extern void s_restart();
 extern void s_die();
+extern void s_terminate();
 #ifndef _WIN32
 // nix specific
 extern char unreallogo[];

@@ -949,6 +949,7 @@ int InitUnrealIRCd(int argc, char *argv[])
 #endif
 	module_loadall();
 	loop.config_status = CONFIG_STATUS_COMPLETE;
+	main_loop_started = 1;
 
 #ifndef _WIN32
 	SocketLoop(NULL);
@@ -994,6 +995,8 @@ void SocketLoop(void *dummy)
 		 * process_clients() and fd_select() when we are not
 		 * processing any clients.
 		 */
+		if (doterminate)
+			s_die();
 		if (dorehash)
 		{
 			request_rehash(NULL);
@@ -1091,7 +1094,7 @@ static void setup_signals()
 	act.sa_handler = s_restart;
 	(void)sigaddset(&act.sa_mask, SIGINT);
 	(void)sigaction(SIGINT, &act, NULL);
-	act.sa_handler = s_die;
+	act.sa_handler = s_terminate;
 	(void)sigaddset(&act.sa_mask, SIGTERM);
 	(void)sigaction(SIGTERM, &act, NULL);
 	act.sa_handler = s_reloadcert;

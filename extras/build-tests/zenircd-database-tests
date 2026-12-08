@@ -1,0 +1,187 @@
+#!/bin/bash
+#
+# ZenIRCd database tests: boots the server with a small ban database (tkl.db
+# format) and checks that stopping it during startup does not touch the file,
+# that a normal stop saves it, and that damaged encrypted files are refused.
+#
+# Run by extras/build-tests/nix/run-tests. Needs the configured source tree,
+# to build a small module that sends SIGTERM at exactly the wrong moment.
+#
+set -u
+
+SRC="$(cd "$(dirname "$0")/../.." && pwd)"
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+CONF="$DIR/conf/zenircd-database-test.conf"
+DB="$DIR/data/zenircd-database-test.db"
+MODULE="zenircd_test_sigterm"
+FAILED=0
+export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
+
+[ -x "$IRCD" ] || { echo "database-tests: $IRCD not found"; exit 1; }
+TMP="$(mktemp -d)" || exit 1
+
+cleanup() {
+	rm -rf "$TMP" "$CONF" "$DB"* "$DIR/modules/third/$MODULE.so" "$SRC/src/modules/third/$MODULE".*
+}
+trap cleanup EXIT
+
+# This module is loaded before all others, so before any database is read.
+cat >"$SRC/src/modules/third/$MODULE.c" <<'EOC'
+#include "unrealircd.h"
+
+ModuleHeader MOD_HEADER = {"third/zenircd_test_sigterm", "1.0", "Test: SIGTERM during startup", "ZenIRCd", "unrealircd-6"};
+
+MOD_INIT()
+{
+	ModuleSetOptions(modinfo->handle, MOD_OPT_PRIORITY, -1000000);
+	return MOD_SUCCESS;
+}
+
+MOD_LOAD()
+{
+	raise(SIGTERM);
+	return MOD_SUCCESS;
+}
+
+MOD_UNLOAD()
+{
+	return MOD_SUCCESS;
+}
+EOC
+(cd "$SRC" && ${MAKE:-make} custommodule MODULEFILE="$MODULE") >"$TMP/make.log" 2>&1 \
+	&& mkdir -p "$DIR/modules/third" \
+	&& cp "$SRC/src/modules/third/$MODULE.so" "$DIR/modules/third/" \
+	|| { echo "database-tests: could not build the test module"; tail -20 "$TMP/make.log"; exit 1; }
+
+# An unencrypted database with one G-Line
+python3 - "$TMP/plain.db" <<'EOP' || exit 1
+import struct, sys, time
+
+
+def i64(v):
+    return struct.pack("<Q", v)
+
+
+def s(v):
+    return struct.pack("<H", len(v)) + v
+
+
+now = int(time.time())
+d = b"UnrealIRCd-DB-v1".ljust(32, b"\0") + i64(now)
+d += struct.pack("<II", 0x10101010, 6280) + i64(1)
+d += b"G" + s(b"tester") + i64(now) + i64(0)
+d += s(b"") + s(b"") + i64(0) + i64(0) + s(b"")
+d += s(b"*") + s(b"192.0.2.77") + s(b"zenircd database test")
+open(sys.argv[1], "wb").write(d)
+EOP
+
+# write_config <extra config lines...>
+write_config() {
+	cat >"$CONF" <<'EOC'
+loadmodule "cloak_sha256";
+include "modules.default.conf";
+include "operclass.default.conf";
+include "snomasks.default.conf";
+blacklist-module "geoip_classic";
+blacklist-module "geoip_mmdb";
+me { name "dbtest.example.org"; info "ZenIRCd database test"; sid "0DB"; }
+admin { "test"; }
+class clients { pingfreq 90; maxclients 10; sendq 200k; recvq 8000; }
+allow { mask *; class clients; maxperip 10; }
+listen { ip 127.0.0.1; port 16667; }
+listen { ip 127.0.0.1; port 16697; options { tls; } }
+secret dbtest { password "Abcdefgh1234ijklMNOP5678qrstUVWX"; }
+set {
+	network-name "Test"; default-server "dbtest.example.org"; services-server "services.example.org";
+	help-channel "#help"; kline-address "test@example.org";
+	cloak-keys {
+		"aaaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"baaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"caaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+	}
+	tkldb { database "zenircd-database-test.db"; }
+}
+EOC
+	printf '%s\n' "$@" >>"$CONF"
+}
+
+# run_server <boot|run>: run in the foreground. With "boot" the server must
+# stop by itself, with "run" it gets a SIGTERM once it accepts connections.
+run_server() {
+	local pid i
+	timeout -s KILL 90 "$IRCD" -F -f "$(basename "$CONF")" >"$TMP/out" 2>&1 &
+	pid=$!
+	if [ "$1" = run ]; then
+		for i in $(seq 150); do
+			(exec 3<>/dev/tcp/127.0.0.1/16667) 2>/dev/null && break
+			sleep 0.2
+		done
+		sleep 1
+		# 'timeout' passes the signal on to the server
+		kill -TERM $pid
+	fi
+	wait $pid
+}
+
+result() { # <name> <ok: 0 or 1>
+	if [ "$2" = 1 ]; then
+		echo "[OK]   $1"
+	else
+		echo "[FAIL] $1:"
+		tail -15 "$TMP/out"
+		ls -l "$DB"* 2>/dev/null
+		FAILED=1
+	fi
+}
+
+echo "Running ZenIRCd database tests..."
+
+# SIGTERM during startup: the database must not be touched
+write_config "loadmodule \"third/$MODULE\";"
+cp "$TMP/plain.db" "$DB"
+run_server boot
+rc=$?
+ok=0
+[ $rc = 0 ] && cmp -s "$TMP/plain.db" "$DB" && ok=1
+result sigterm_during_startup $ok
+
+# SIGTERM when running: the database is saved, here as an encrypted file
+write_config 'set { tkldb { db-secret "dbtest"; } }'
+cp "$TMP/plain.db" "$DB"
+run_server run
+rc=$?
+ok=0
+[ $rc = 0 ] && grep -aq "UnrealIRCd-DB-Crypted-v1" "$DB" && ok=1
+result sigterm_when_running $ok
+cp "$DB" "$TMP/crypted.db"
+
+# Reading that encrypted file back must give the same ban
+run_server run
+ok=0
+grep -q "Re-added 1 " "$TMP/out" && ok=1
+result encrypted_read $ok
+
+# Damaged headers: 32 bytes of text, then 16 bit kdf, t_cost, m_cost, p_cost,
+# saltlen, 16 bytes of salt, cipher, keylen.
+damaged() { # <name> <offset> <value>
+	local ok=0
+	cp "$TMP/crypted.db" "$DB"
+	python3 -c 'import struct, sys
+f = open(sys.argv[1], "r+b"); f.seek(int(sys.argv[2])); f.write(struct.pack("<H", int(sys.argv[3])))' "$DB" "$2" "$3"
+	run_server run
+	grep -q "Unable to open the database file.*Header is corrupt" "$TMP/out" && cmp -s -n 32 "$TMP/crypted.db" "$DB.corrupt" && ok=1
+	result "$1" $ok
+	rm -f "$DB.corrupt"
+}
+damaged header_t_cost 34 65535
+damaged header_m_cost 36 40
+damaged header_p_cost 38 0
+damaged header_saltlen 40 0
+damaged header_keylen 60 4
+
+if [ $FAILED -ne 0 ]; then
+	echo "ZenIRCd database tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd database tests passed"

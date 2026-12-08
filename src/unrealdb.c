@@ -60,6 +60,17 @@
 /** Default 'parallelism cost' for Argon2id. */
 #define UNREALDB_ARGON2_DEFAULT_PARALLELISM_COST 2
 
+/* Limits for the Argon2id parameters and salt in the header of an existing file.
+ * We only ever write the defaults from above, these limits leave plenty of room
+ * for changing them. Without limits a damaged file could keep us busy for hours
+ * or make us allocate huge amounts of memory.
+ */
+#define UNREALDB_ARGON2_MAX_TIME_COST        32
+#define UNREALDB_ARGON2_MIN_MEMORY_COST      3
+#define UNREALDB_ARGON2_MAX_MEMORY_COST      20
+#define UNREALDB_ARGON2_MAX_PARALLELISM_COST 32
+#define UNREALDB_MIN_SALT_LEN                8
+
 #ifdef _WIN32
 /* Ignore this warning on Windows as it is a false positive */
  #pragma warning(disable : 6029)
@@ -384,7 +395,15 @@ UnrealDB *unrealdb_open(const char *filename, UnrealDBMode mode, char *secret_bl
 			unrealdb_set_error(c, UNREALDB_ERROR_HEADER, "Header contains unknown KDF 0x%x", (int)c->config->kdf);
 			goto unrealdb_open_fail;
 		}
-		if (c->config->saltlen > 1024)
+		if ((c->config->t_cost < 1) || (c->config->t_cost > UNREALDB_ARGON2_MAX_TIME_COST) ||
+		    (c->config->m_cost < UNREALDB_ARGON2_MIN_MEMORY_COST) || (c->config->m_cost > UNREALDB_ARGON2_MAX_MEMORY_COST) ||
+		    (c->config->p_cost < 1) || (c->config->p_cost > UNREALDB_ARGON2_MAX_PARALLELISM_COST))
+		{
+			unrealdb_set_error(c, UNREALDB_ERROR_HEADER, "Header is corrupt (t_cost=%d, m_cost=%d, p_cost=%d)",
+			                   (int)c->config->t_cost, (int)c->config->m_cost, (int)c->config->p_cost);
+			goto unrealdb_open_fail;
+		}
+		if ((c->config->saltlen < UNREALDB_MIN_SALT_LEN) || (c->config->saltlen > 1024))
 		{
 			unrealdb_set_error(c, UNREALDB_ERROR_HEADER, "Header is corrupt (saltlen=%d)", (int)c->config->saltlen);
 			goto unrealdb_open_fail; /* Something must be wrong, this makes no sense. */
@@ -406,7 +425,7 @@ UnrealDB *unrealdb_open(const char *filename, UnrealDBMode mode, char *secret_bl
 			unrealdb_set_error(c, UNREALDB_ERROR_HEADER, "Header contains unknown cipher 0x%x", (int)c->config->cipher);
 			goto unrealdb_open_fail;
 		}
-		if (c->config->keylen > 1024)
+		if (c->config->keylen != UNREALDB_KEY_LEN)
 		{
 			unrealdb_set_error(c, UNREALDB_ERROR_HEADER, "Header is corrupt (keylen=%d)", (int)c->config->keylen);
 			goto unrealdb_open_fail; /* Something must be wrong, this makes no sense. */

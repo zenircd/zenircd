@@ -2769,6 +2769,26 @@ void s_die()
 }
 
 #ifndef _WIN32
+/** Signal handler for SIGTERM.
+ * The actual termination is done by s_die(), called from the main loop.
+ * It unloads all modules, which makes them save their databases, and that
+ * is not safe to do from a signal handler.
+ * If we are still starting up then we exit without saving anything: modules
+ * may not have read their database yet, so saving would overwrite
+ * it with an empty one.
+ */
+void s_terminate()
+{
+	doterminate = 1;
+	if (main_loop_started)
+		return;
+	/* Only remove the PID file if it is ours (so not during a configtest) */
+	if (loop.booted && !(bootopt & BOOT_NOFORK))
+		unlink(conf_files ? conf_files->pid_file : IRCD_PIDFILE);
+	/* An interrupted configtest must not be mistaken for a passed one */
+	_exit(loop.config_test ? 1 : 0);
+}
+
 void s_rehash()
 {
 	struct sigaction act;

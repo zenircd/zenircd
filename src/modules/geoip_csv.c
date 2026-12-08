@@ -114,6 +114,12 @@ int geoip_csv_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *errs)
 				config_error("%s:%i: duplicate item set::geoip-csv::%s", cep->file->filename, cep->line_number, cep->name);
 				continue;
 			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-csv", cep->name);
+				errors++;
+				continue;
+			}
 			if (!is_file_readable(cep->value, PERMDATADIR))
 			{
 				config_error("%s:%i: set::geoip-csv::%s: cannot open file \"%s/%s\" for reading (%s)", cep->file->filename, cep->line_number, cep->name, PERMDATADIR, cep->value, strerror(errno));
@@ -130,6 +136,12 @@ int geoip_csv_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *errs)
 				config_error("%s:%i: duplicate item set::geoip-csv::%s", cep->file->filename, cep->line_number, cep->name);
 				continue;
 			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-csv", cep->name);
+				errors++;
+				continue;
+			}
 			if (!is_file_readable(cep->value, PERMDATADIR))
 			{
 				config_error("%s:%i: set::geoip-csv::%s: cannot open file \"%s/%s\" for reading (%s)", cep->file->filename, cep->line_number, cep->name, PERMDATADIR, cep->value, strerror(errno));
@@ -144,6 +156,12 @@ int geoip_csv_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *errs)
 			if (geoip_csv_config.have_countries)
 			{
 				config_error("%s:%i: duplicate item set::geoip-csv::%s", cep->file->filename, cep->line_number, cep->name);
+				continue;
+			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-csv", cep->name);
+				errors++;
 				continue;
 			}
 			if (!is_file_readable(cep->value, PERMDATADIR))

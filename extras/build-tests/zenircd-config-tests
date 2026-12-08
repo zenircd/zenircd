@@ -67,6 +67,13 @@ expect_config rpc_user_with_class accept "" \
 expect_config include_url_too_long reject "invalid or too long" \
 	"include \"https://127.0.0.1/$(printf 'a%.0s' {1..600}).conf\";"
 
+# An empty GeoIP filename must give an error (this used to crash).
+expect_config geoip_mmdb_empty reject "set::geoip-mmdb::database specified without a value" \
+	'set { geoip-mmdb { database; } }'
+expect_config geoip_csv_empty reject "set::geoip-csv::countries-file specified without a value" \
+	'blacklist-module "geoip_mmdb"; blacklist-module "geoip_classic"; loadmodule "geoip_csv";' \
+	'set { geoip-csv { countries-file; } }'
+
 if [ $FAILED -ne 0 ]; then
 	echo "ZenIRCd config tests FAILED"
 	exit 1

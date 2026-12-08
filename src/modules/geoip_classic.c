@@ -68,6 +68,12 @@ int geoip_classic_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *err
 				config_error("%s:%i: duplicate item set::geoip-classic::%s", cep->file->filename, cep->line_number, cep->name);
 				continue;
 			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-classic", cep->name);
+				errors++;
+				continue;
+			}
 			if (!is_file_readable(cep->value, PERMDATADIR))
 			{
 				config_error("%s:%i: set::geoip-classic::%s: cannot open file \"%s/%s\" for reading (%s)", cep->file->filename, cep->line_number, cep->name, PERMDATADIR, cep->value, strerror(errno));
@@ -82,6 +88,12 @@ int geoip_classic_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *err
 			if (geoip_classic_config.have_ipv6_database)
 			{
 				config_error("%s:%i: duplicate item set::geoip-classic::%s", cep->file->filename, cep->line_number, cep->name);
+				continue;
+			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-classic", cep->name);
+				errors++;
 				continue;
 			}
 			if (!is_file_readable(cep->value, PERMDATADIR))
@@ -100,6 +112,12 @@ int geoip_classic_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *err
 				config_error("%s:%i: duplicate item set::geoip-classic::%s", cep->file->filename, cep->line_number, cep->name);
 				continue;
 			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-classic", cep->name);
+				errors++;
+				continue;
+			}
 			if (!is_file_readable(cep->value, PERMDATADIR))
 			{
 				config_error("%s:%i: set::geoip-classic::%s: cannot open file \"%s/%s\" for reading (%s)", cep->file->filename, cep->line_number, cep->name, PERMDATADIR, cep->value, strerror(errno));
@@ -114,6 +132,12 @@ int geoip_classic_configtest(ConfigFile *cf, ConfigEntry *ce, int type, int *err
 			if (geoip_classic_config.have_asn_ipv6_database)
 			{
 				config_error("%s:%i: duplicate item set::geoip-classic::%s", cep->file->filename, cep->line_number, cep->name);
+				continue;
+			}
+			if (BadPtr(cep->value))
+			{
+				config_error_empty(cep->file->filename, cep->line_number, "set::geoip-classic", cep->name);
+				errors++;
 				continue;
 			}
 			if (!is_file_readable(cep->value, PERMDATADIR))

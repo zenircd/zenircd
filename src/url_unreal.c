@@ -84,6 +84,7 @@ struct Download {
 	int dns_refcnt;
 	TransferEncoding transfer_encoding;
 	long long chunk_remaining;
+	long long content_length; /**< Content-Length of the response (0 if absent) */
 	char *redirect_new_location;
 };
 
@@ -688,6 +689,17 @@ void https_receive_response(int fd, int revents, void *data)
 			https_cancel(handle, "Connection closed before the end of the response");
 			return;
 		}
+		/* Without chunked encoding, compare with the Content-Length (if any) */
+		if (handle->got_response && (handle->transfer_encoding == TRANSFER_ENCODING_NONE))
+		{
+			long long received = handle->request->store_in_file ? handle->bytes_written_to_file : handle->memory_data_len;
+			if (received < handle->content_length)
+			{
+				https_cancel(handle, "Connection closed before the end of the response (received %lld of %lld bytes)",
+				             received, handle->content_length);
+				return;
+			}
+		}
 		https_done(handle);
 		return;
 	}
@@ -805,6 +817,14 @@ int https_handle_response_header(Download *handle, char *readbuf, int n)
 		{
 			if (value && !strcasecmp(value, "chunked"))
 				handle->transfer_encoding = TRANSFER_ENCODING_CHUNKED;
+		} else if (!strcasecmp(key, "Content-Length") && value)
+		{
+			if (!isdigit(*value))
+			{
+				https_cancel(handle, "Invalid Content-Length in HTTP response");
+				return 0;
+			}
+			handle->content_length = strtoll(value, NULL, 10);
 		}
 		//fprintf(stderr, "\nHEADER '%s'\n\n", key);
 	}
@@ -1269,7 +1289,14 @@ char *url_find_end_of_request(char *header, int totalsize, int *remaining_bytes)
 	// find first occurance, yeah this is just stupid, but it works.
 	nextframe1 = strstr(header, "\r\n\r\n"); // = +4
 	nextframe2 = strstr(header, "\n\n");     // = +2
-	if (nextframe1 && nextframe2)
+	if (!strncmp(header, "\r\n", 2))
+	{
+		/* All header lines were in previous packets, this is the empty line */
+		nextframe = header + 2;
+	} else if (*header == '\n')
+	{
+		nextframe = header + 1;
+	} else if (nextframe1 && nextframe2)
 	{
 		if (nextframe1 < nextframe2)
 		{

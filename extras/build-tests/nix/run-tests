@@ -60,4 +60,7 @@ fi
 # ZenIRCd config tests (configs that must be rejected or accepted)
 "$PATCHDIR/../zenircd-config-tests" || exit 1
 
+# ZenIRCd remote include tests (good and broken https downloads)
+"$PATCHDIR/../zenircd-remote-include-tests" || exit 1
+
 echo "If you also want to run the SSL/TLS tests, see extras/tests/tls/tls-tests"

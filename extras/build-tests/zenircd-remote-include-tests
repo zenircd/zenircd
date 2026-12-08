@@ -1,0 +1,145 @@
+#!/bin/bash
+#
+# ZenIRCd remote include tests: downloads a small config file from a local
+# https server that sends good and deliberately broken responses. A complete
+# file must load, an incomplete one must give a download error.
+#
+# Run by extras/build-tests/nix/run-tests. Only uses "zenircd -c" (configtest).
+# The test certificate is added to the installed CA bundle and removed again.
+#
+set -u
+
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+BUNDLE="$DIR/conf/tls/curl-ca-bundle.crt"
+CONF="zenircd-remote-include-test.conf"
+PORT=18443
+FAILED=0
+SERVER=""
+
+[ -x "$IRCD" ] || { echo "remote-include-tests: $IRCD not found"; exit 1; }
+TMP="$(mktemp -d)" || exit 1
+cp -p "$BUNDLE" "$TMP/bundle.orig" || exit 1
+
+cleanup() {
+	[ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null
+	cp -p "$TMP/bundle.orig" "$BUNDLE"
+	rm -rf "$TMP" "$DIR/conf/$CONF"
+}
+trap cleanup EXIT
+
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$TMP/key.pem" -out "$TMP/crt.pem" \
+	-days 2 -subj /CN=127.0.0.1 -addext "subjectAltName=DNS:127.0.0.1,IP:127.0.0.1" 2>/dev/null || exit 1
+chmod u+w "$BUNDLE"
+cat "$TMP/crt.pem" >>"$BUNDLE"
+
+cat >"$TMP/server.py" <<'EOF'
+import socket, ssl, sys, time
+
+port, crt, key = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+# Modules that do not exist: the resulting errors show which lines were loaded.
+A = b'loadmodule "third/zenmarker_first";\n\n'
+B = b'loadmodule "third/zenmarker_last";\n'
+OK = b"HTTP/1.1 200 OK\r\nConnection: close\r\n"
+CHUNKED = OK + b"Transfer-Encoding: chunked\r\n\r\n"
+LENGTH = OK + b"Content-Length: %d\r\n" % len(A + B)
+
+
+def chunk(d):
+    return b"%x\r\n%s\r\n" % (len(d), d)
+
+
+# Each item of a list is sent separately (so it arrives in its own packet)
+RESPONSES = {
+    "length_good": [LENGTH + b"\r\n" + A, B],
+    "length_split_before_empty_line": [LENGTH, b"\r\n" + A + B],
+    "length_split_in_empty_line": [LENGTH + b"\r", b"\n" + A + B],
+    "length_short": [LENGTH + b"\r\n" + A],
+    "length_invalid": [OK + b"Content-Length: -1\r\n\r\n" + A + B],
+    "no_length_good": [OK + b"\r\n" + A, B],
+    "chunked_good": [CHUNKED + chunk(A), chunk(B) + b"0\r\n\r\n"],
+    "chunked_split": [CHUNKED + chunk(A)[:-1], b"\n" + chunk(B)[:1], chunk(B)[1:] + b"0\r\n\r\n"],
+    "chunked_short": [CHUNKED + chunk(A)],
+    "chunked_garbage": [CHUNKED + chunk(A), b"garbage\r\n" + B],
+    "redirect_good": [b"HTTP/1.1 302 Found\r\nLocation: https://127.0.0.1:%d/length_good.conf\r\n"
+                      b"Content-Length: 0\r\nConnection: close\r\n\r\n" % port],
+    "redirect_insecure": [b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:%d/length_good.conf\r\n"
+                          b"Content-Length: 0\r\nConnection: close\r\n\r\n" % port],
+}
+
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.load_cert_chain(crt, key)
+listener = socket.socket()
+listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+listener.bind(("127.0.0.1", port))
+listener.listen(5)
+print("ready", flush=True)
+while True:
+    conn, _ = listener.accept()
+    try:
+        conn.settimeout(10)
+        conn = ctx.wrap_socket(conn, server_side=True)
+        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        request = b""
+        while b"\r\n\r\n" not in request:
+            data = conn.recv(4096)
+            if not data:
+                raise OSError("client closed the connection")
+            request += data
+        name = request.split()[1].decode()[1:].removesuffix(".conf")
+        for part in RESPONSES[name]:
+            conn.sendall(part)
+            time.sleep(0.2)
+        conn = conn.unwrap()  # graceful TLS close
+    except (OSError, KeyError) as e:
+        print("note:", repr(e), flush=True)
+    conn.close()
+EOF
+/usr/bin/env python3 "$TMP/server.py" "$PORT" "$TMP/crt.pem" "$TMP/key.pem" >"$TMP/server.log" 2>&1 &
+SERVER=$!
+for _ in $(seq 50); do
+	grep -q ready "$TMP/server.log" && break
+	sleep 0.2
+done
+grep -q ready "$TMP/server.log" || { echo "remote-include-tests: server did not start"; cat "$TMP/server.log"; exit 1; }
+
+# expect_include <name> <error pattern, or "" if the file must load completely>
+expect_include() {
+	local name="$1" pattern="$2" out first=0 last=0 ok=0
+	echo "include \"https://127.0.0.1:$PORT/$name.conf\";" >"$DIR/conf/$CONF"
+	out="$(timeout 120 "$IRCD" -c -f "$CONF" 2>&1)"
+	grep -q zenmarker_first <<<"$out" && first=1
+	grep -q zenmarker_last <<<"$out" && last=1
+	if [ -z "$pattern" ]; then
+		[ "$first$last" = 11 ] && ok=1
+	else
+		[ "$first$last" = 00 ] && grep -qE "Failed to download.*($pattern)" <<<"$out" && ok=1
+	fi
+	if [ $ok = 1 ]; then
+		echo "[OK]   $name"
+	else
+		echo "[FAIL] $name (first line loaded: $first, last line loaded: $last):"
+		tail -10 <<<"$out"
+		FAILED=1
+	fi
+}
+
+echo "Running ZenIRCd remote include tests..."
+expect_include length_good ""
+expect_include length_split_before_empty_line ""
+expect_include length_split_in_empty_line ""
+expect_include length_short "received [0-9]+ of [0-9]+ bytes"
+expect_include length_invalid "Invalid Content-Length"
+expect_include no_length_good ""
+expect_include chunked_good ""
+expect_include chunked_split ""
+expect_include chunked_short "closed before the end"
+expect_include chunked_garbage "Invalid chunk size"
+expect_include redirect_good ""
+expect_include redirect_insecure "Only https"
+
+if [ $FAILED -ne 0 ]; then
+	echo "ZenIRCd remote include tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd remote include tests passed"

@@ -47,8 +47,8 @@ clients and configuration files.
   error. UnrealIRCd only warns, and then gives that account **full**
   access. If your config has such a block, add `rpc-class full;` (or a
   restricted class such as `read-only`) before upgrading.
-* Remote includes: an incomplete or malformed (chunked) download and a
-  URL that is too long now give an error, instead of loading a partial
+* Remote includes: an incomplete or malformed download and a URL
+  that is too long now give an error, instead of loading a partial
   or wrong file. In builds with libcurl, an `https://` URL can no longer
   be redirected to an insecure protocol.
 * The CA certificate bundle is newer (curl, 2026-12-03). It no longer

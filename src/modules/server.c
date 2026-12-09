@@ -2365,6 +2365,8 @@ void _connect_server(ConfigItem_link *aconf, Client *by, struct hostent *hp)
 		unreal_log(ULOG_ERROR, "link", "LINK_ERROR_NO_OUTGOING", NULL,
 		           "Connect to $link_block failed: link block is for incoming only (no link::outgoing::hostname or link::outgoing::file set)",
 		           log_data_link_block(aconf));
+		if (hp)
+			unreal_free_hostent(hp);
 		return;
 	}
 
@@ -2375,6 +2377,8 @@ void _connect_server(ConfigItem_link *aconf, Client *by, struct hostent *hp)
 		           "which allows a man-in-the-middle attack.\n"
 		           "Please follow this guide to link securely: https://www.unrealircd.org/docs/Linking_servers_(genlinkblock)",
 		           log_data_link_block(aconf));
+		if (hp)
+			unreal_free_hostent(hp);
 		return;
 	}
 

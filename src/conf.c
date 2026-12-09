@@ -2327,7 +2327,6 @@ int config_test(void)
 	{
 		Hook *h;
 		safe_strdup(old_pid_file, conf_files->pid_file);
-		unrealdns_delasyncconnects();
 		config_rehash();
 		/* Notify permanent modules of the rehash */
 		for (h = Hooks[HOOKTYPE_REHASH]; h; h = h->next)
@@ -6554,7 +6553,7 @@ int _conf_sni(ConfigFile *conf, ConfigEntry *ce)
 	if (!tlsconfig)
 		return 0;
 
-	sni = safe_alloc(sizeof(ConfigItem_listen));
+	sni = safe_alloc(sizeof(ConfigItem_sni));
 	safe_strdup(sni->name, name);
 	sni->tls_options = safe_alloc(sizeof(TLSOptions));
 	conf_tlsblock(conf, tlsconfig, sni->tls_options, tempiConf.tls_options);

@@ -1,0 +1,171 @@
+#!/bin/bash
+#
+# ZenIRCd link tests: a /REHASH while the hostname of a link block is being
+# resolved must cancel that connect attempt, instead of connecting with the
+# old link block once the DNS answer arrives.
+#
+# Run by extras/build-tests/nix/run-tests.
+#
+set -u
+
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+CONF="$DIR/conf/zenircd-link-test.conf"
+LOG="$DIR/logs/zenircd-link-test.log"
+FAILED=0
+export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
+
+[ -x "$IRCD" ] || { echo "link-tests: $IRCD not found"; exit 1; }
+TMP="$(mktemp -d)" || exit 1
+
+cleanup() {
+	rm -rf "$TMP" "$CONF" "$LOG"
+}
+trap cleanup EXIT
+
+# The link hostname uses the reserved .invalid domain: the DNS lookup really
+# goes out (lookups are DNS only) and gets a fast "does not exist" answer.
+cat >"$CONF" <<'EOC'
+loadmodule "cloak_sha256";
+include "modules.default.conf";
+include "operclass.default.conf";
+include "snomasks.default.conf";
+blacklist-module "geoip_classic";
+blacklist-module "geoip_mmdb";
+me { name "linktest.example.org"; info "ZenIRCd link test"; sid "0LT"; }
+admin { "test"; }
+class clients { pingfreq 90; maxclients 10; sendq 200k; recvq 8000; }
+class servers { pingfreq 60; connfreq 30; maxclients 5; sendq 1M; }
+allow { mask *; class clients; maxperip 10; }
+listen { ip 127.0.0.1; port 16668; }
+listen { ip 127.0.0.1; port 16698; options { tls; } }
+link peer.example.org {
+	incoming { mask 127.0.0.1; }
+	outgoing { hostname "zenircd-link-test.invalid"; port 16999; options { tls; } }
+	password "linktestpassword1234";
+	verify-certificate yes;
+	class servers;
+}
+# immune: so that CONNECT and REHASH are handled in the same pass
+operclass linktest { permissions { route; server; immune; } }
+oper linktest { mask *; password "linktestpass"; operclass linktest; class clients; }
+log { source { link; } destination { file "zenircd-link-test.log"; } }
+set {
+	network-name "Test"; default-server "linktest.example.org"; services-server "services.example.org";
+	help-channel "#help"; kline-address "test@example.org";
+	plaintext-policy { oper allow; }
+	cloak-keys {
+		"aaaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"baaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"caaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+	}
+}
+EOC
+
+cat >"$TMP/client.py" <<'EOP'
+import socket, sys, time
+
+LOG = sys.argv[1]
+CANCELLED = "the configuration was rehashed while resolving"
+UNRESOLVED = "Unable to resolve hostname"
+
+
+def log():
+    try:
+        return open(LOG, errors="replace").read()
+    except OSError:
+        return ""
+
+
+def wait_log(text, seconds):
+    for _ in range(seconds * 5):
+        if text in log():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+class Client:
+    def __init__(self, nick):
+        for _ in range(150):
+            try:
+                self.s = socket.create_connection(("127.0.0.1", 16668), timeout=30)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("cannot connect")
+        self.buf = b""
+        self.send("NICK " + nick)
+        self.send("USER test 0 * :test")
+        self.until(" 001 ")
+
+    def send(self, line):
+        self.s.sendall(line.encode() + b"\r\n")
+
+    def until(self, *wanted):
+        while True:
+            while b"\n" in self.buf:
+                line, self.buf = self.buf.split(b"\n", 1)
+                line = line.decode(errors="replace").strip()
+                print("<", line, flush=True)
+                if line.startswith("PING "):
+                    self.send("PONG " + line[5:])
+                if any(w in line for w in wanted):
+                    return line
+            data = self.s.recv(4096)
+            if not data:
+                sys.exit("connection closed, wanted " + repr(wanted))
+            self.buf += data
+
+
+c = Client("linktest")
+c.send("OPER linktest linktestpass")
+c.until(" 381 ")
+
+# 1. CONNECT and REHASH in one packet: the rehash is done before the DNS
+#    answer can be processed, so the lookup must be cancelled.
+c.s.sendall(b"CONNECT peer.example.org\r\nREHASH\r\n")
+if not wait_log(CANCELLED, 20):
+    print(log())
+    sys.exit("connect attempt was not cancelled by the rehash")
+time.sleep(3)  # give a wrong (old) code path time to show up in the log
+if UNRESOLVED in log():
+    print(log())
+    sys.exit("the old link block was still used after the rehash")
+print("connect attempt cancelled by the rehash")
+
+# 2. The new link block works: a CONNECT now resolves normally (and fails,
+#    as the name does not exist). This also shows the DNS lookups work here.
+c.send("CONNECT peer.example.org")
+if not wait_log(UNRESOLVED, 30):
+    print(log())
+    sys.exit("CONNECT after the rehash did not resolve")
+c.send("PING sync")
+c.until("PONG")
+print("CONNECT after the rehash resolved normally, server still running")
+EOP
+
+echo "Running ZenIRCd link tests..."
+
+rm -f "$LOG"
+timeout -s KILL 120 "$IRCD" -F -f "$(basename "$CONF")" >"$TMP/server.out" 2>&1 &
+pid=$!
+ok=0
+timeout 100 python3 "$TMP/client.py" "$LOG" >"$TMP/out" 2>&1 && ok=1
+kill -TERM $pid 2>/dev/null
+wait $pid
+if [ $ok = 1 ]; then
+	echo "[OK]   rehash_cancels_link_lookup"
+else
+	echo "[FAIL] rehash_cancels_link_lookup:"
+	tail -25 "$TMP/out"
+	tail -15 "$TMP/server.out"
+	FAILED=1
+fi
+
+if [ $FAILED -ne 0 ]; then
+	echo "ZenIRCd link tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd link tests passed"

@@ -54,7 +54,6 @@
 void unrealdns_cb_iptoname(void *arg, int status, int timeouts, struct hostent *he);
 void unrealdns_cb_nametoip_verify(void *arg, int status, int timeouts, struct hostent *he);
 void unrealdns_cb_nametoip_link(void *arg, int status, int timeouts, struct hostent *he);
-void unrealdns_delasyncconnects(void);
 static uint64_t unrealdns_hash_ip(const char *ip);
 static void unrealdns_addtocache(const char *name, const char *ip);
 static const char *unrealdns_findcache_ip(const char *ip, int *found);
@@ -483,26 +482,45 @@ bad:
 	unrealdns_freeandremovereq(r);
 }
 
+/** Drop the reference that a link block DNS request holds.
+ * If a rehash retired the link block (flag.temporary) and nothing else
+ * uses it anymore, then free it, just like quit.c does for servers.
+ */
+static void unrealdns_link_release(ConfigItem_link *link)
+{
+	link->refcount--;
+	if (link->flag.temporary && (link->refcount == 0))
+		delete_linkblock(link);
+}
+
 void unrealdns_cb_nametoip_link(void *arg, int status, int timeouts, struct hostent *he)
 {
 	DNSReq *r = (DNSReq *)arg;
-	int n;
+	ConfigItem_link *link = r->linkblock;
 	struct hostent *he2;
 	char ipbuf[HOSTLEN + 1];
 	const char *ip = NULL;
 
-	if (!r->linkblock)
-	{
-		/* Possible if deleted due to rehash async removal */
-		unrealdns_freeandremovereq(r);
-		return;
-	}
-
 	if (status == ARES_EDESTRUCTION)
 	{
 		/* Resolver is shutting down ('REHASH -dns'). We must end this request. */
-		r->linkblock->refcount--;
 		unrealdns_freeandremovereq(r);
+		unrealdns_link_release(link);
+		return;
+	}
+
+	if (link->flag.temporary)
+	{
+		/* The link block was removed or replaced by a /REHASH while we were
+		 * resolving. Don't connect with the old settings. If the server is
+		 * still in the new configuration then autoconnect or /CONNECT will
+		 * use the new link block.
+		 */
+		unreal_log(ULOG_INFO, "link", "LINK_RESOLVE_CANCELLED", NULL,
+		           "Not connecting to server $link_block: the configuration was rehashed while resolving $link_block.hostname",
+		           log_data_link_block(link));
+		unrealdns_freeandremovereq(r);
+		unrealdns_link_release(link);
 		return;
 	}
 
@@ -520,34 +538,35 @@ void unrealdns_cb_nametoip_link(void *arg, int status, int timeouts, struct host
 		/* fatal error while resolving */
 		unreal_log(ULOG_ERROR, "link", "LINK_ERROR_RESOLVING", NULL,
 		           "Unable to resolve hostname $link_block.hostname, when trying to connect to server $link_block.",
-		           log_data_link_block(r->linkblock));
-		r->linkblock->refcount--;
+		           log_data_link_block(link));
 		unrealdns_freeandremovereq(r);
+		unrealdns_link_release(link);
 		return;
 	}
-	r->linkblock->refcount--;
 
-	if (!he->h_addr_list[0] || (he->h_length != (r->ipv6 ? 16 : 4)) ||
+	if ((he->h_length != (r->ipv6 ? 16 : 4)) ||
 	    !(ip = inetntop(r->ipv6 ? AF_INET6 : AF_INET, he->h_addr_list[0], ipbuf, sizeof(ipbuf))))
 	{
 		/* Illegal response -- fatal */
 		unreal_log(ULOG_ERROR, "link", "LINK_ERROR_RESOLVING", NULL,
 		           "Unable to resolve hostname $link_block.hostname, when trying to connect to server $link_block.",
-		           log_data_link_block(r->linkblock));
+		           log_data_link_block(link));
 		unrealdns_freeandremovereq(r);
+		unrealdns_link_release(link);
 		return;
 	}
 
 	/* Ok, since we got here, it seems things were actually succesfull */
 
 	/* Fill in [linkblockstruct]->ipnum */
-	safe_strdup(r->linkblock->connect_ip, ip);
+	safe_strdup(link->connect_ip, ip);
 	he2 = unreal_create_hostent(he->h_name, ip);
 
-	/* Try to connect to the server */
-	connect_server(r->linkblock, r->client, he2);
+	/* Try to connect to the server. It takes its own reference on success. */
+	connect_server(link, NULL, he2);
 
 	unrealdns_freeandremovereq(r);
+	unrealdns_link_release(link);
 	/* DONE */
 }
 
@@ -748,15 +767,6 @@ void unrealdns_delreq_bycptr(Client *client)
 	for (r = requests; r; r = r->next)
 		if (r->client == client)
 			r->client = NULL;
-}
-
-void unrealdns_delasyncconnects(void)
-{
-	DNSReq *r;
-
-	for (r = requests; r; r = r->next)
-		if (r->type == DNSREQ_CONNECT)
-			r->linkblock = NULL;
 }
 
 void dns_check_for_changes(void)

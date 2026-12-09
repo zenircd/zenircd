@@ -1,24 +1,15 @@
-typedef enum {
-	DNSREQ_CLIENT = 1,
-	DNSREQ_LINKCONF = 2,
-	DNSREQ_CONNECT = 3
-} DNSReqType;
-
 typedef struct DNSReq DNSReq;
 
 
 /** DNS Request that is ongoing - used in src/dns.c.
- * Depending on the request type, some fields are filled in:
- * .client: DNSREQ_CLIENT, DNSREQ_CONNECT
- * .link: DNSREQ_LINKCONF, DNSREQ_CONNECT
+ * Either .client is set (client host lookup) or .linkblock (link block lookup).
  */
 struct DNSReq {
 	DNSReq *prev, *next;
-	char *name;                 /**< Name being resolved (only for DNSREQ_LINKCONF and DNSREQ_CONNECT) */
+	char *name;                 /**< Name being resolved (for link blocks and the name->ip step of clients) */
 	char ipv6;                  /**< Resolving for ipv6 or ipv4? */
-	DNSReqType type;            /**< DNS Request type (DNSREQ_*) */
 	Client *client;             /**< Client the request is for, NULL if client died OR unavailable */
-	ConfigItem_link *linkblock; /**< Linkblock */
+	ConfigItem_link *linkblock; /**< Linkblock (holds a reference: linkblock->refcount) */
 };
 
 typedef struct DNSCache DNSCache;

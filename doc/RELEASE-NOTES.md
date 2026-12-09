@@ -54,6 +54,9 @@ clients and configuration files.
 * Stopping the server while it is still starting no longer overwrites
   the saved bans and other databases with empty ones.
 * `/RESTART` saves the bans and other databases before restarting.
+* A `/REHASH` while the hostname of a link block is being resolved now cancels
+  that connect attempt. Before, the server still connected with the old link
+  block (even if it was removed) once the DNS answer arrived.
 * An empty filename in `set::geoip-mmdb`, `set::geoip-classic` or
   `set::geoip-csv` gives a config error instead of a crash, and a damaged
   header in an encrypted database is refused instead of hanging the server.

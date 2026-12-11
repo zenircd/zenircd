@@ -1170,7 +1170,7 @@ static LineCacheUserType linecache_usertype(Client *to)
 
 static unsigned long linecache_caps(Client *to)
 {
-	if (!MyConnect(to))
+	if (!MyConnect(to) || IsServer(to))
 	{
 		/* Depending on PROTOCTL MTAGS of the directly linked uplink
 		 * we either send all message tags or no message tags

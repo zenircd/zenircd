@@ -212,7 +212,7 @@ void _isupport_check_for_changes(void)
 		{
 			/* Removed */
 			strlcpy(addstr, "-", sizeof(addstr));
-			strlcpy(addstr, o->token, sizeof(addstr));
+			strlcat(addstr, o->token, sizeof(addstr));
 			isupport_check_for_changes_one(addstr, buf, sizeof(buf), batch, mtags, &changes, &bc);
 		}
 	}

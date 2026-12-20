@@ -133,7 +133,7 @@ CMD_FUNC(cmd_setname)
 			if (HasCapabilityFast(client, CAP_SETNAME))
 			{
 				new_message(client, recv_mtags, &mtags);
-				sendto_one(client, mtags, "%s FAIL SETNAME CANNOT_CHANGE_REALNAME :Rejected by server", me.name);
+				sendto_one(client, mtags, ":%s FAIL SETNAME CANNOT_CHANGE_REALNAME :Rejected by server", me.name);
 				free_message_tags(mtags);
 			}
 			strlcpy(client->info, oldinfo, sizeof(client->info));

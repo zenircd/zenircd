@@ -93,7 +93,7 @@ int moderated_can_send_to_channel(Client *client, Channel *channel, Membership *
 /** Remove PART reason too if the channel is +m, -t, and user not +vhoaq */
 const char *moderated_pre_local_part(Client *client, Channel *channel, const char *text)
 {
-	if (IsModerated(channel) && !check_channel_access(client, channel, "v") && !check_channel_access(client, channel, "h"))
+	if (IsModerated(channel) && !check_channel_access(client, channel, "vhoaq"))
 		return NULL;
 	return text;
 }

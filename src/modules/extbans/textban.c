@@ -236,16 +236,37 @@ int textban_replace(int type, char *badword, char *line, char *buf)
 }
 #endif
 
+/** If this ban is a text ban then return a pointer to it, skipping any ~time prefix.
+ * @param banstr	The ban, eg "~text:block:*x*" or "~time:5:~text:block:*x*"
+ * @returns Pointer to "~text:.." (or "~T:.."), or NULL if it is not a text ban.
+ */
+static const char *find_textban(const char *banstr)
+{
+	/* Pretend time does not exist... */
+	if (!strncmp(banstr, "~t:", 3) || !strncmp(banstr, "~time:", 6))
+	{
+		banstr = strchr(strchr(banstr, ':') + 1, ':');
+		if (!banstr)
+			return NULL;
+		banstr++;
+	}
+
+	if (!strncmp(banstr, "~T:", 3) || !strncmp(banstr, "~text:", 6))
+		return banstr;
+
+	return NULL;
+}
+
 unsigned int counttextbans(Channel *channel)
 {
 	Ban *ban;
 	unsigned int cnt = 0;
 
 	for (ban = channel->banlist; ban; ban = ban->next)
-		if ((ban->banstr[0] == '~') && (ban->banstr[1] == 'T') && (ban->banstr[2] == ':'))
+		if (find_textban(ban->banstr))
 			cnt++;
 	for (ban = channel->exlist; ban; ban = ban->next)
-		if ((ban->banstr[0] == '~') && (ban->banstr[1] == 'T') && (ban->banstr[2] == ':'))
+		if (find_textban(ban->banstr))
 			cnt++;
 	return cnt;
 }
@@ -349,7 +370,7 @@ const char *extban_modeT_conv_param(BanContext *b, Extban *extban)
 		for (p = text; *p; p++)
 			if ((*p == '*') && !(p == text) && !(p[1] == '\0'))
 				return NULL; /* can only be *word, word* or *word* or word */
-		if (!strcmp(p, "*") || !strcmp(p, "**"))
+		if (!strcmp(text, "*") || !strcmp(text, "**"))
 			return NULL; /* cannot match everything ;p */
 	}
 #endif
@@ -392,29 +413,10 @@ int textban_can_send_to_channel(Client *client, Channel *channel, Membership *lp
 	/* Now we have to manually walk the banlist and check if things match */
 	for (ban = channel->banlist; ban; ban = ban->next)
 	{
-		const char *banstr = ban->banstr;
+		const char *banstr = find_textban(ban->banstr);
 
-		/* Pretend time does not exist... */
-		if (!strncmp(banstr, "~t:", 3))
-		{
-			banstr = strchr(banstr + 3, ':');
-			if (!banstr)
-				continue;
-			banstr++;
-		} else if (!strncmp(banstr, "~time:", 6))
-		{
-			banstr = strchr(banstr + 6, ':');
-			if (!banstr)
-				continue;
-			banstr++;
-		}
-
-		if (!strncmp(banstr, "~T:", 3) || !strncmp(banstr, "~text:", 6))
-		{
-			/* text ban */
-			if (textban_check_ban(client, channel, banstr, msg, errmsg))
-				return HOOK_DENY;
-		}
+		if (banstr && textban_check_ban(client, channel, banstr, msg, errmsg))
+			return HOOK_DENY;
 	}
 
 	return HOOK_CONTINUE;

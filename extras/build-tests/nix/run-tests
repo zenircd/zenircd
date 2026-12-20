@@ -69,4 +69,7 @@ fi
 # ZenIRCd link tests (rehash while a link hostname is being resolved)
 "$PATCHDIR/../zenircd-link-tests" || exit 1
 
+# ZenIRCd send tests (lines with an embedded CR or LF are refused)
+"$PATCHDIR/../zenircd-send-tests" || exit 1
+
 echo "If you also want to run the SSL/TLS tests, see extras/tests/tls/tls-tests"

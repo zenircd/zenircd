@@ -1191,7 +1191,7 @@ static void linecache_add(LineCache *cache, int line_opts, Client *to, const cha
 	e->user_type = linecache_usertype(to);
 	e->caps = linecache_caps(to);
 	safe_strdup(e->line, line);
-	e->linelen = linelen ? linelen : strlen(line);
+	e->linelen = linelen;
 	AddListItem(e, cache->items);
 }
 
@@ -1241,6 +1241,8 @@ static void vsendto_prefix_one_cached(LineCache *cache, int line_opts, Client *t
 		/* Simple message without message tags */
 		char *out = sendbuf;
 		len = sendbufto_one_prepare_line(to, &out);
+		if (len == 0)
+			return; /* line refused: don't send it, and don't cache it either */
 		linecache_add(cache, line_opts, to, out, len);
 		sendbufto_one(to, out, len);
 	} else
@@ -1249,8 +1251,10 @@ static void vsendto_prefix_one_cached(LineCache *cache, int line_opts, Client *t
 		char *out = sendbuf2;
 		snprintf(sendbuf2, sizeof(sendbuf2) - 3, "@%s %s", mtags_str, sendbuf);
 		len = sendbufto_one_prepare_line(to, &out);
+		if (len == 0)
+			return; /* line refused: don't send it, and don't cache it either */
 		linecache_add(cache, line_opts, to, out, len);
-		sendbufto_one(to, out, 0);
+		sendbufto_one(to, out, len);
 	}
 }
 

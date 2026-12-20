@@ -1,0 +1,212 @@
+#!/bin/bash
+#
+# ZenIRCd send tests: a line with an embedded CR or LF must be refused for
+# EVERY recipient of a channel broadcast. Broadcasts go through the line cache
+# in src/send.c, so the first recipient and the later ones take different paths.
+#
+# No client input can create such a line, so this compiles a small test module
+# that sends one on purpose.
+#
+# Run by extras/build-tests/nix/run-tests.
+#
+set -u
+
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+CONF="$DIR/conf/zenircd-send-test.conf"
+LOG="$DIR/logs/zenircd-send-test.log"
+SRC="$(cd "$(dirname "$0")/../.." && pwd)"
+MODNAME="zenircd-send-test"
+MODSRC="$SRC/src/modules/third/$MODNAME"
+MODDST="$DIR/modules/third/$MODNAME.so"
+MAKE="${MAKE:-make}"
+export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
+FAILED=0
+
+[ -x "$IRCD" ] || { echo "send-tests: $IRCD not found"; exit 1; }
+TMP="$(mktemp -d)" || exit 1
+
+cleanup() {
+	rm -rf "$TMP" "$CONF" "$LOG" "$MODSRC.c" "$MODSRC.so" "$MODDST"
+}
+trap cleanup EXIT
+
+cat >"$MODSRC.c" <<'EOC'
+#include "unrealircd.h"
+
+ModuleHeader MOD_HEADER = {
+	"third/zenircd-send-test", "1.0", "Test: broadcast a line with an embedded CR LF", "ZenIRCd", "unrealircd-6",
+};
+
+/* SENDTEST <channel> <type>: plain, crlf, or mtag (CR LF inside a message tag) */
+CMD_FUNC(cmd_sendtest)
+{
+	Channel *channel;
+	MessageTag *mtags = NULL;
+
+	if ((parc < 3) || !(channel = find_channel(parv[1])))
+		return;
+
+	if (!strcmp(parv[2], "mtag"))
+	{
+		new_message(client, NULL, &mtags);
+		sendto_channel(channel, client, NULL, NULL, 0, SEND_ALL, mtags,
+		               ":%s PRIVMSG %s :bad\r\nFORGED tagged", client->name, channel->name);
+		free_message_tags(mtags);
+	} else
+	{
+		sendto_channel(channel, client, NULL, NULL, 0, SEND_ALL, NULL,
+		               ":%s PRIVMSG %s :%s", client->name, channel->name,
+		               !strcmp(parv[2], "crlf") ? "bad\r\nFORGED plain" : "good line");
+	}
+}
+
+MOD_INIT()
+{
+	CommandAdd(modinfo->handle, "SENDTEST", cmd_sendtest, MAXPARA, CMD_USER);
+	return MOD_SUCCESS;
+}
+
+MOD_LOAD()
+{
+	return MOD_SUCCESS;
+}
+
+MOD_UNLOAD()
+{
+	return MOD_SUCCESS;
+}
+EOC
+
+if ! (cd "$SRC" && $MAKE custommodule MODULEFILE="$MODNAME") >"$TMP/make.out" 2>&1 || [ ! -f "$MODSRC.so" ]; then
+	# The top-level target builds in src/, so fall back to the third/ directory
+	if ! (cd "$SRC/src/modules/third" && $MAKE custommodule MODULEFILE="$MODNAME") >>"$TMP/make.out" 2>&1; then
+		echo "send-tests: could not compile the test module:"
+		tail -20 "$TMP/make.out"
+		exit 1
+	fi
+fi
+mkdir -p "$DIR/modules/third"
+cp "$MODSRC.so" "$MODDST" || exit 1
+
+cat >"$CONF" <<'EOC'
+loadmodule "cloak_sha256";
+include "modules.default.conf";
+include "operclass.default.conf";
+include "snomasks.default.conf";
+loadmodule "third/zenircd-send-test";
+blacklist-module "geoip_classic";
+blacklist-module "geoip_mmdb";
+me { name "sendtest.example.org"; info "ZenIRCd send test"; sid "0ST"; }
+admin { "test"; }
+class clients { pingfreq 90; maxclients 10; sendq 200k; recvq 8000; }
+allow { mask *; class clients; maxperip 10; }
+listen { ip 127.0.0.1; port 16669; }
+listen { ip 127.0.0.1; port 16699; options { tls; } }
+log { source { all; } destination { file "zenircd-send-test.log"; } }
+set {
+	network-name "Test"; default-server "sendtest.example.org"; services-server "services.example.org";
+	help-channel "#help"; kline-address "test@example.org";
+	cloak-keys {
+		"aaaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"baaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"caaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+	}
+}
+EOC
+
+cat >"$TMP/client.py" <<'EOP'
+import socket, sys, time
+
+LOG = sys.argv[1]
+
+
+class Client:
+    def __init__(self, nick, caps):
+        for _ in range(150):
+            try:
+                self.s = socket.create_connection(("127.0.0.1", 16669), timeout=30)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("cannot connect")
+        self.nick = nick
+        self.buf = b""
+        self.send("CAP REQ :" + caps)
+        self.send("NICK " + nick)
+        self.send("USER test 0 * :test")
+        self.send("CAP END")
+        self.until(" 001 ")
+        self.send("JOIN #test")
+        self.until(" 366 ")
+
+    def send(self, line):
+        self.s.sendall(line.encode() + b"\r\n")
+
+    def until(self, wanted):
+        """Read until a line contains 'wanted', return all lines read."""
+        seen = []
+        while True:
+            while b"\n" in self.buf:
+                line, self.buf = self.buf.split(b"\n", 1)
+                line = line.decode(errors="replace").strip()
+                print(self.nick, "<", line, flush=True)
+                seen.append(line)
+                if line.startswith("PING "):
+                    self.send("PONG " + line[5:])
+                if wanted in line:
+                    return seen
+            data = self.s.recv(4096)
+            if not data:
+                sys.exit("connection closed, wanted " + repr(wanted))
+            self.buf += data
+
+
+# 3 recipients with the same capabilities share one cached line; the 4th has
+# other capabilities, so it gets its own.
+rcpt = [Client("rcpt%d" % i, "server-time message-tags") for i in range(3)]
+rcpt.append(Client("rcpt3", "multi-prefix"))
+sender = Client("sender", "multi-prefix")
+
+for n, kind in enumerate(["plain", "crlf", "mtag", "plain"]):
+    sender.send("SENDTEST #test " + kind)
+    sender.send("PING sync%d" % n)
+    sender.until("sync%d" % n)
+    for c in rcpt:
+        c.send("PING sync%d" % n)
+        text = "\n".join(c.until("sync%d" % n))
+        if kind == "plain":
+            if "good line" not in text:
+                sys.exit("%s did not get the normal broadcast" % c.nick)
+        elif "FORGED" in text or ":bad" in text:
+            sys.exit("%s got the refused line (%s)" % (c.nick, kind))
+    print("broadcast ok:", kind)
+
+if "embedded CR or LF" not in open(LOG, errors="replace").read():
+    sys.exit("the refusal was not logged")
+EOP
+
+echo "Running ZenIRCd send tests..."
+
+rm -f "$LOG"
+timeout -s KILL 120 "$IRCD" -F -f "$(basename "$CONF")" >"$TMP/server.out" 2>&1 &
+pid=$!
+ok=0
+timeout 100 python3 "$TMP/client.py" "$LOG" >"$TMP/out" 2>&1 && ok=1
+kill -TERM $pid 2>/dev/null
+wait $pid
+if [ $ok = 1 ]; then
+	echo "[OK]   embedded_crlf_refused_for_all_recipients"
+else
+	echo "[FAIL] embedded_crlf_refused_for_all_recipients:"
+	tail -25 "$TMP/out"
+	tail -15 "$TMP/server.out"
+	FAILED=1
+fi
+
+if [ $FAILED -ne 0 ]; then
+	echo "ZenIRCd send tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd send tests passed"

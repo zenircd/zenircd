@@ -1,0 +1,82 @@
+ZenIRCd: add regression test tests/extensions/multiline_rejected.
+
+Applies to unrealircd-tests commit de5c5e36a4be2df89558cbc057fc1f7d4e895b45
+(branch unreal60). Adds a test only; nothing existing is changed.
+
+diff --git a/tests/extensions/multiline_rejected b/tests/extensions/multiline_rejected
+new file mode 100755
+index 0000000..07ecf6d
+--- /dev/null
++++ b/tests/extensions/multiline_rejected
+@@ -0,0 +1,71 @@
++#!/usr/bin/python3
++#
++# ZenIRCd regression test: a multiline batch that is refused by the channel or
++# by the target user gives the sender the same error as a normal PRIVMSG.
++# A NOTICE never gives an error.
++#
++import irctestframework.irctest
++
++m = irctestframework.irctest.IrcTest()
++op = m.new('c1op')      # chanop
++snd = m.new('c1snd')    # sender, multiline
++rcv = m.new('c2rcv')    # recipient on another server, plain client
++m.connect()
++m.disable_message_tags_check = 1
++for c in [op, snd, rcv]:
++    c.disable_message_tags_check = 1
++
++m.send(snd, "CAP REQ :draft/multiline batch server-time")
++m.expect(snd, "CAP ACK", "CAP .* ACK :draft/multiline batch server-time")
++chan = m.randchan()
++m.join_all(chan, creator=op)
++m.send(op, "MODE " + chan + " +m")
++m.expect(snd, "Channel is +m", "MODE " + chan + r" \+m")
++m.clearlog()
++print
++
++def batch(ref, cmd, target):
++    m.send(snd, [
++        "BATCH +" + ref + " draft/multiline " + target,
++        "@batch=" + ref + " " + cmd + " " + target + " :line one " + ref,
++        "@batch=" + ref + " " + cmd + " " + target + " :line two " + ref,
++        "BATCH -" + ref,
++    ])
++
++batch("rj1", "PRIVMSG", chan)
++m.expect(snd, "PRIVMSG batch to +m channel: error 404", " 404 $c1snd " + chan + " :.*" + chan)
++m.not_expect(rcv, "PRIVMSG batch to +m channel: not delivered", "line (one|two) rj1")
++m.clearlog()
++print
++
++batch("rj2", "NOTICE", chan)
++m.send(snd, "PING sync")
++m.expect(snd, "Still connected", "PONG")
++m.not_expect(snd, "NOTICE batch to +m channel: no error", " 404 ")
++m.not_expect(rcv, "NOTICE batch to +m channel: not delivered", "line (one|two) rj2")
++m.clearlog()
++print
++
++# User target: +R only accepts messages from registered users. This also blocks
++# the private message to itself that the framework uses for syncing, so the
++# auto-syncer is off while c1op is +R.
++m.sync = 0
++m.send(op, "MODE $c1op +R")
++m.expect(op, "Target is +R", r"MODE \S+ :?\+R", timeout=10)
++batch("rj3", "PRIVMSG", "$c1op")
++m.expect(snd, "PRIVMSG batch to +R user: error 531", " 531 $c1snd $c1op :", timeout=10)
++m.wait(1)
++m.not_expect(op, "PRIVMSG batch to +R user: not delivered", "line (one|two) rj3")
++m.send(op, "MODE $c1op -R")
++m.expect(op, "Target is -R", r"MODE \S+ :?-R", timeout=10)
++m.sync = 1
++m.clearlog()
++print
++
++# And an accepted batch gives no error.
++m.send(op, "MODE " + chan + " -m")
++m.expect(snd, "Channel is -m", "MODE " + chan + " -m")
++batch("rj4", "PRIVMSG", chan)
++m.expect(rcv, "Accepted batch is delivered", "line two rj4")
++m.not_expect(snd, "Accepted batch: no error", " (404|531) ")
++m.clearlog()

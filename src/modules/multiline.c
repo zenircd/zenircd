@@ -1115,7 +1115,14 @@ static void multiline_deliver_channel(Client *client, MultilineBatch *batch, Cha
 
 			check_text = line->text;
 			if (!can_send_to_channel(client, channel, &check_text, &check_errmsg, batch->sendtype, &delivery_clictx))
-				return; /* Batch rejected */
+			{
+				/* Batch rejected. Same error rules as in message.c:
+				 * not if the user was killed, and never for a NOTICE.
+				 */
+				if (!IsDead(client) && (batch->sendtype != SEND_TYPE_NOTICE) && !BadPtr(check_errmsg))
+					sendnumeric(client, ERR_CANNOTSENDTOCHAN, channel->name, check_errmsg, channel->name);
+				return;
+			}
 			/* Apply transformed text (e.g. +S stripped colors, +G censored) */
 			if (check_text != line->text)
 			{
@@ -1225,7 +1232,12 @@ static void multiline_deliver_user(Client *client, MultilineBatch *batch, Client
 
 			check_text = line->text;
 			if (!can_send_to_user(client, target, &check_text, &check_errmsg, batch->sendtype, &delivery_clictx, 0))
-				return; /* Batch rejected */
+			{
+				/* Batch rejected, see multiline_deliver_channel() */
+				if (!IsDead(client) && (batch->sendtype != SEND_TYPE_NOTICE) && !BadPtr(check_errmsg))
+					sendnumeric(client, ERR_CANTSENDTOUSER, target->name, check_errmsg);
+				return;
+			}
 			if (check_text != line->text)
 			{
 				safe_free(line->text);

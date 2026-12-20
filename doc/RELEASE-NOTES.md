@@ -80,6 +80,10 @@ clients and configuration files.
 * maxperip: per-IP connection counts stayed wrong after a user's IP
   changed (through WEBIRC IP updates or `CHGIP`). This could leave
   phantom connections that locked out users of an IP.
+* The oper filter of `WHO` now follows usermode `+H`, like the rest of
+  the `WHO` output does.
+* A multiline message that is refused (for example by `+m` or a ban) now
+  gives the sender the normal error, instead of disappearing silently.
 
 ### Security hardening
 * The send code now refuses to send any line with an embedded CR or LF,
@@ -88,8 +92,10 @@ clients and configuration files.
   a forged command could be smuggled into a line.
 
 ### Shipped libraries
-* c-ares 1.34.9, PCRE2 10.49 and Jansson 2.15.1, all security releases
+* c-ares 1.34.9, PCRE2 10.50 and Jansson 2.15.1, all security releases
   and newer than what UnrealIRCd 6.2.8 ships.
 
 ### Upstream sync
-* Synced with UnrealIRCd 6.2.8 (upstream commit `42ceb6dae`).
+* Synced with UnrealIRCd 6.2.8 (upstream commit `42ceb6dae`), plus the fix
+  for message tags of `+H` channels being lost when linked with a server
+  without `MTAGS` support (upstream commit `0f0cecd62`).

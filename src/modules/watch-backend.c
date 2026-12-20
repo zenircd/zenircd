@@ -146,6 +146,16 @@ int watch_backend_user_quit(Client *client, MessageTag *mtags, const char *comme
 	return 0;
 }
 
+/** Entry types, a client can have one entry of each type for the same nick */
+#define WATCH_FLAG_TYPES (WATCH_FLAG_TYPE_WATCH | WATCH_FLAG_TYPE_MONITOR)
+
+/** Does this entry have the same type (WATCH or MONITOR) as 'flags'?
+ */
+static int watch_same_type(Link *lp, int flags)
+{
+	return (lp->flags & WATCH_FLAG_TYPES) == (flags & WATCH_FLAG_TYPES);
+}
+
 int _watch_add(const char *nick, Client *client, int flags)
 {
 	unsigned int hashv;
@@ -173,9 +183,9 @@ int _watch_add(const char *nick, Client *client, int flags)
 		watch->hnext = watchTable[hashv];
 		watchTable[hashv] = watch;
 	}
-	/* Is this client already on the watch-list? */
+	/* Is this client already on the watch-list (with this type)? */
 	if ((lp = watch->watch))
-		while (lp && (lp->value.client != client))
+		while (lp && ((lp->value.client != client) || !watch_same_type(lp, flags)))
 			lp = lp->next;
 
 	/* No it isn't, so add it in the bucket and client addint it */
@@ -248,6 +258,7 @@ int _watch_del(const char *nick, Client *client, int flags)
 	unsigned int hashv;
 	Watch **watch, *wprev;
 	Link **lp, *prev;
+	int entry_flags;
 
 	/* Get the bucket for this nick... */
 	hashv = hash_watch_nick_name(nick);
@@ -272,12 +283,13 @@ int _watch_del(const char *nick, Client *client, int flags)
 
 	/* Fix the linked list under header, then remove the watch entry */
 	prev = *lp;
+	entry_flags = prev->flags;
 	*lp = prev->next;
 	free_link(prev);
 
 	/* Do the same regarding the links in client-record... */
 	lp = (Link **)&WATCH(client);
-	while (*lp && ((*lp)->value.wptr != *watch))
+	while (*lp && (((*lp)->value.wptr != *watch) || !watch_same_type(*lp, entry_flags)))
 		lp = &(*lp)->next;
 
 	/*
@@ -336,7 +348,7 @@ int _watch_del_list(Client *client, int flags)
 		/* Find the watch-record from hash-table... */
 		watch = (*np)->value.wptr;
 		lp = &(watch->watch);
-		while (*lp && ((*lp)->value.client != client))
+		while (*lp && (((*lp)->value.client != client) || !watch_same_type(*lp, (*np)->flags)))
 			lp = &(*lp)->next;
 
 		/* Not found, another "worst case" debug error */

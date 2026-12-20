@@ -72,7 +72,7 @@ CMD_FUNC(cmd_svsnoop)
 			{
 				if (MyUser(acptr) && IsOper(acptr))
 				{
-					if (IsOper(acptr))
+					if (!IsHideOper(acptr))
 					{
 						irccounts.operators--;
 						VERIFY_OPERCOUNT(acptr, "svsnoop");

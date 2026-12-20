@@ -121,16 +121,14 @@ MOD_UNLOAD()
 
 void invite_free(ModData *md)
 {
-	Link **inv, *tmp;
+	Link *inv, *next;
 
-	if (!md->ptr)
-		return; // was not set
-
-	for (inv = (Link **)md->ptr; (tmp = *inv); inv = &tmp->next)
+	for (inv = md->ptr; inv; inv = next)
 	{
-		*inv = tmp->next;
-		free_link(tmp);
+		next = inv->next;
+		free_link(inv);
 	}
+	md->ptr = NULL;
 }
 
 int invite_config_test(ConfigFile *cf, ConfigEntry *ce, int type, int *errs)

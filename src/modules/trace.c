@@ -226,7 +226,7 @@ CMD_FUNC(cmd_trace)
 	 * Add these lines to summarize the above which can get rather long
 	 * and messy when done remotely - Avalon
 	 */
-	if (!ValidatePermissionsForPath("client:see:trace", client, acptr, NULL, NULL) || !cnt)
+	if (!ValidatePermissionsForPath("client:see:trace", client, NULL, NULL, NULL) || !cnt)
 		return;
 
 	for (cltmp = conf_class; doall && cltmp; cltmp = cltmp->next)

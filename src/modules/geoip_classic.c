@@ -197,7 +197,7 @@ int geoip_classic_configposttest(int *errs)
 		} else
 		{
 			config_warn("[geoip_classic] cannot open IPv4 ASN database file \"%s/%s\" for reading (%s)", PERMDATADIR, geoip_classic_config.asn_v4_db_file, strerror(errno));
-			safe_free(geoip_classic_config.v4_db_file);
+			safe_free(geoip_classic_config.asn_v4_db_file);
 		}
 
 		if (is_file_readable(geoip_classic_config.asn_v6_db_file, PERMDATADIR))
@@ -206,7 +206,7 @@ int geoip_classic_configposttest(int *errs)
 		} else
 		{
 			config_warn("[geoip_classic] cannot open IPv6 ASN database file \"%s/%s\" for reading (%s)", PERMDATADIR, geoip_classic_config.asn_v6_db_file, strerror(errno));
-			safe_free(geoip_classic_config.v6_db_file);
+			safe_free(geoip_classic_config.asn_v6_db_file);
 		}
 
 		if (!geoip_classic_config.have_ipv4_database && !geoip_classic_config.have_ipv6_database)
@@ -273,7 +273,6 @@ MOD_TEST()
 MOD_INIT()
 {
 	MARK_AS_OFFICIAL_MODULE(modinfo);
-	geoip_classic_free();
 	HookAdd(modinfo->handle, HOOKTYPE_CONFIGRUN, 0, geoip_classic_configrun);
 	return MOD_SUCCESS;
 }

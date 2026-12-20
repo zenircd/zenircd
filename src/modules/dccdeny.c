@@ -451,12 +451,11 @@ CMD_FUNC(cmd_svsfline)
 			if (parc < 3)
 				return;
 
-			if (!(deny = find_deny_dcc(parv[2])))
-				break;
+			if ((deny = find_deny_dcc(parv[2])))
+				DCCdeny_del(deny);
 
-			DCCdeny_del(deny);
-
-			sendto_server(client, 0, 0, NULL, ":%s SVSFLINE %s", client->id, parv[2]);
+			/* Always forward: other servers may have it, even if we don't */
+			sendto_server(client, 0, 0, NULL, ":%s SVSFLINE - %s", client->id, parv[2]);
 
 			break;
 		}

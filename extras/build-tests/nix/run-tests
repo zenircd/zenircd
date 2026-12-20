@@ -72,4 +72,7 @@ fi
 # ZenIRCd send tests (lines with an embedded CR or LF are refused)
 "$PATCHDIR/../zenircd-send-tests" || exit 1
 
+# ZenIRCd user tests (channel and user commands seen by normal clients)
+"$PATCHDIR/../zenircd-user-tests" || exit 1
+
 echo "If you also want to run the SSL/TLS tests, see extras/tests/tls/tls-tests"

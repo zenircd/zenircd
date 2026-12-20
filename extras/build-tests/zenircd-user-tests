@@ -1,0 +1,224 @@
+#!/bin/bash
+#
+# ZenIRCd user tests: channel and user commands checked from the point of view
+# of normal clients, on one server.
+#
+# Run by extras/build-tests/nix/run-tests.
+#
+set -u
+
+DIR="${TESTS_UNREALIRCD_DIR:-$HOME/zenircd-server}"
+IRCD="$DIR/bin/zenircd"
+CONF="$DIR/conf/zenircd-user-test.conf"
+LOG="$DIR/logs/zenircd-user-test.log"
+export ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}"
+
+[ -x "$IRCD" ] || { echo "user-tests: $IRCD not found"; exit 1; }
+TMP="$(mktemp -d)" || exit 1
+
+cleanup() {
+	rm -rf "$TMP" "$CONF" "$LOG"
+}
+trap cleanup EXIT
+
+cat >"$TMP/conf.in" <<'EOC'
+loadmodule "cloak_sha256";
+@MONITOR@include "modules.default.conf";
+include "operclass.default.conf";
+include "snomasks.default.conf";
+blacklist-module "geoip_classic";
+blacklist-module "geoip_mmdb";
+me { name "usertest.example.org"; info "ZenIRCd user test"; sid "0UT"; }
+admin { "test"; }
+class clients { pingfreq 90; maxclients 50; sendq 200k; recvq 8000; }
+allow { mask *; class clients; maxperip 50; }
+listen { ip 127.0.0.1; port 16668; }
+listen { ip 127.0.0.1; port 16698; options { tls; } }
+oper testoper { class clients; mask *; password "testpass"; operclass netadmin; }
+/* A custom group with an anti-flood block that does not set join-flood */
+security-group trusted { mask 192.0.2.1; }
+log { source { all; } destination { file "zenircd-user-test.log"; } }
+set {
+	plaintext-policy { user allow; oper allow; server deny; }
+	send-isupport-updates yes;
+	anti-flood { everyone { connect-flood 100:60; } trusted { nick-flood 20:60; } }
+	network-name "Test"; default-server "usertest.example.org"; services-server "services.example.org";
+	help-channel "#help"; kline-address "test@example.org";
+	cloak-keys {
+		"aaaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"baaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+		"caaaBBBBcccc1111ddddEEEE2222ffffGGGG3333hhhhIIII4444jjjjKKKK5555llllMMMM6666nnnnOOOO7777";
+	}
+}
+EOC
+sed 's/@MONITOR@//' "$TMP/conf.in" >"$CONF"
+
+cat >"$TMP/client.py" <<'EOP'
+import socket, sys, time
+
+CONF, CONF_IN = sys.argv[1:3]
+failed = 0
+
+
+class Client:
+    def __init__(self, nick, caps="multi-prefix"):
+        for _ in range(150):
+            try:
+                self.s = socket.create_connection(("127.0.0.1", 16668), timeout=30)
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("cannot connect")
+        self.nick, self.buf, self.n = nick, b"", 0
+        self.send("CAP REQ :" + caps)
+        self.send("NICK " + nick)
+        self.send("USER test 0 * :test")
+        self.send("CAP END")
+        self.until(" 001 ")
+        self.sync()
+
+    def send(self, line):
+        self.s.sendall(line.encode() + b"\r\n")
+
+    def until(self, wanted):
+        """Read until a line contains 'wanted', return all lines read."""
+        seen = []
+        while True:
+            while b"\n" in self.buf:
+                line, self.buf = self.buf.split(b"\n", 1)
+                line = line.decode(errors="replace").strip()
+                print(self.nick, "<", line, flush=True)
+                seen.append(line)
+                if line.startswith("PING "):
+                    self.send("PONG " + line[5:])
+                if wanted in line:
+                    return seen
+            data = self.s.recv(4096)
+            if not data:
+                sys.exit("connection closed, wanted " + repr(wanted))
+            self.buf += data
+
+    def sync(self):
+        """Return everything the server sent so far."""
+        self.n += 1
+        token = "sync-%s-%d" % (self.nick, self.n)
+        self.send("PING " + token)
+        return "\n".join(self.until(token))
+
+    def do(self, line):
+        self.send(line)
+        return self.sync()
+
+
+def check(name, ok):
+    global failed
+    print("RESULT", "[OK]  " if ok else "[FAIL]", name, flush=True)
+    if not ok:
+        failed = 1
+
+
+oper = Client("oper")
+oper.do("OPER testoper testpass")
+op = Client("op")
+user = Client("user", "chghost")
+
+# join-flood works, also when another group has its own anti-flood block
+j = Client("joiner")
+blocked = False
+for i in range(5):
+    blocked = blocked or " 366 " not in j.do("JOIN #flood")
+    j.do("PART #flood")
+check("join_flood_with_custom_group", blocked)
+
+# a hidden member (+D) stays hidden when the host changes
+hid = Client("hidden")
+opcap = Client("opcap", "chghost")
+op.do("JOIN #d")
+op.do("MODE #d +D")
+opcap.do("JOIN #d")
+op.do("MODE #d +o opcap")
+user.do("JOIN #d")
+hid.do("JOIN #d")
+user.sync()
+opcap.sync()
+oper.do("CHGHOST hidden new.host.example")
+check("delayjoin_chghost_hidden", "CHGHOST" not in user.sync())
+check("delayjoin_chghost_seen_by_op", "CHGHOST" in opcap.sync())
+check("delayjoin_part_comment", "PART #d :one two" in hid.do("PART #d :one two"))
+
+# channel +m: ops without +v keep their part message, normal users do not
+op.do("JOIN #m")
+op.do("MODE #m +m")
+low = Client("low")
+low.do("JOIN #m")
+user.do("JOIN #m")
+low.do("PART #m :low reason")
+op.do("PART #m :op reason")
+seen = user.sync()
+check("moderated_part_op", "op reason" in seen)
+check("moderated_part_user", "low reason" not in seen)
+
+# at most 15 text bans per channel, also when wrapped in ~time
+op.do("JOIN #t")
+for i in range(8):
+    op.do("MODE #t +b ~text:block:*word%d*" % i)
+    op.do("MODE #t +b ~time:60:~text:block:*timed%d*" % i)
+check("textban_limit", op.do("MODE #t +b").count(" 367 ") == 15)
+check("textban_other_bans_ok", "+b foo!*@*" in op.do("MODE #t +b foo!*@*"))
+op.do("JOIN #t2")
+check("textban_censor_everything", "+b" not in op.do("MODE #t2 +b ~text:censor:*"))
+check("textban_censor_word", "+b" in op.do("MODE #t2 +b ~text:censor:*word*"))
+
+# WATCH and MONITOR of the same nick work next to each other
+w = Client("watcher")
+w.do("WATCH +target")
+w.do("MONITOR + target")
+t = Client("target")
+seen = w.sync()
+check("watch_and_monitor_both", " 600 " in seen and " 730 " in seen)
+w.do("WATCH -target")
+t.do("NICK target2")
+seen = w.sync()
+check("monitor_left_after_watch_del", " 731 " in seen and " 601 " not in seen)
+w.do("MONITOR C")
+t.do("NICK target")
+seen = w.sync()
+check("watch_and_monitor_gone", " 600 " not in seen and " 730 " not in seen)
+w.do("WATCH +target")
+w.do("MONITOR + target")
+w.send("QUIT")
+t.do("NICK target3")
+
+# a token that disappears on rehash is announced as -TOKEN
+with open(CONF, "w") as f:
+    f.write(open(CONF_IN).read().replace("@MONITOR@", 'blacklist-module "monitor"; '))
+user.sync()
+oper.send("REHASH")
+oper.until("Configuration loaded")
+check("isupport_token_removed", " -MONITOR " in user.sync())
+
+sys.exit(failed)
+EOP
+
+echo "Running ZenIRCd user tests..."
+
+rm -f "$LOG"
+timeout -s KILL 170 "$IRCD" -F -f "$(basename "$CONF")" >"$TMP/server.out" 2>&1 &
+pid=$!
+ok=0
+timeout 150 python3 "$TMP/client.py" "$CONF" "$TMP/conf.in" >"$TMP/out" 2>&1 && ok=1
+kill -TERM $pid 2>/dev/null
+wait $pid
+sed -n 's/^RESULT //p' "$TMP/out"
+if grep -qE 'runtime error|AddressSanitizer|BUG_WATCH' "$TMP/server.out" "$LOG" 2>/dev/null; then
+	echo "[FAIL] the server reported an error"
+	ok=0
+fi
+if [ $ok != 1 ]; then
+	tail -25 "$TMP/out"
+	tail -15 "$TMP/server.out"
+	echo "ZenIRCd user tests FAILED"
+	exit 1
+fi
+echo "All ZenIRCd user tests passed"

@@ -1,0 +1,66 @@
+ZenIRCd: add regression test tests/usermodes/hideoper_who.
+
+Applies to unrealircd-tests commit de5c5e36a4be2df89558cbc057fc1f7d4e895b45
+(branch unreal60). Adds a test only; nothing existing is changed.
+
+diff --git a/tests/usermodes/hideoper_who b/tests/usermodes/hideoper_who
+new file mode 100755
+index 0000000..3b8adaa
+--- /dev/null
++++ b/tests/usermodes/hideoper_who
+@@ -0,0 +1,55 @@
++#!/usr/bin/python3
++#
++# ZenIRCd regression test: the oper filter ("o") of WHO respects usermode +H
++# (hide oper), like the '*' status flag does.
++#
++import irctestframework.irctest
++
++m = irctestframework.irctest.IrcTest()
++oper = m.new('c1oper')    # IRCop, +H during the first part
++oper2 = m.new('c2oper')   # another IRCop, on another server
++user = m.new('c1user')    # regular user, same server as c1oper
++ruser = m.new('c2user')   # regular user, on another server
++m.connect()
++
++chan = m.randchan()
++m.join_all(chan)
++m.send(oper, "OPER netadmin test")
++m.expect(oper, "c1oper is opered up", " 381 ")
++m.send(oper2, "OPER netadmin test")
++m.expect(oper2, "c2oper is opered up", " 381 ")
++m.send(oper, "MODE $c1oper +H")
++m.expect(oper, "c1oper is +H", r"MODE \S+ :?\+H")
++m.clearlog()
++print
++
++hidden = "35[24] .*$c1oper"
++visible = "35[24] .*$c2oper"
++
++# Each query goes through a different code path (common channels, all users,
++# one channel). c2oper is not hidden and must be in the result: this shows
++# that the query itself works.
++for query in ["WHO * on", "WHO * on%nf", "WHO " + chan + " o"]:
++    for c in [user, ruser]:
++        m.send(c, query)
++        m.expect(c, "Non-oper: visible IRCop is listed by: " + query, visible)
++        m.expect(c, "Non-oper: end of list for: " + query, " 315 ")
++        m.not_expect(c, "Non-oper: +H IRCop is not listed by: " + query, hidden)
++    m.send(oper2, query)
++    m.expect(oper2, "IRCop sees +H IRCop in: " + query, hidden)
++    m.send(oper, query)
++    m.expect(oper, "+H IRCop sees itself in: " + query, hidden)
++    m.clearlog()
++    print
++
++# Without the oper filter the user is listed normally, but not marked as oper.
++m.send(user, "WHO $c1oper n")
++m.expect(user, "Non-oper: +H IRCop is listed as a normal user", " 352 .*$c1oper H[^*]* :")
++m.clearlog()
++print
++
++m.send(oper, "MODE $c1oper -H")
++m.expect(oper, "c1oper is -H", r"MODE \S+ :?-H")
++m.send(user, "WHO * on")
++m.expect(user, "Non-oper: IRCop is listed after -H", hidden)
++m.clearlog()

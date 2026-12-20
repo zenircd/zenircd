@@ -488,6 +488,14 @@ CMD_FUNC(cmd_whox)
 	sendnumeric(client, RPL_ENDOFWHO, mask);
 }
 
+/** Is 'acptr' an IRCOp, as far as 'client' may know?
+ * Same rule as for the '*' status flag: usermode +H hides it from non-opers.
+ */
+static int can_see_oper(Client *client, Client *acptr)
+{
+	return IsOper(acptr) && (!IsHideOper(acptr) || (client == acptr) || IsOper(client));
+}
+
 /* do_match
  * inputs	- pointer to client requesting who
  *		- pointer to client to do who on
@@ -618,7 +626,7 @@ static void who_common_channel(Client *client, Channel *channel,
 		if (IsMarked(acptr))
 			continue;
 
-		if (IsMatch(fmt, WMATCH_OPER) && !IsOper(acptr))
+		if (IsMatch(fmt, WMATCH_OPER) && !can_see_oper(client, acptr))
 			continue;
 
 		if (!user_can_see_member_fast(client, acptr, channel, cm, us->member_modes))
@@ -687,7 +695,7 @@ static void who_global(Client *client, char *mask, int operspy, struct who_forma
 		if (IsMarked(acptr))
 			continue;
 
-		if (IsMatch(fmt, WMATCH_OPER) && !IsOper(acptr))
+		if (IsMatch(fmt, WMATCH_OPER) && !can_see_oper(client, acptr))
 			continue;
 
 		if (maxmatches > 0)
@@ -729,7 +737,7 @@ static void do_who_on_channel(Client *client, Channel *channel,
 	{
 		Client *acptr = cm->client;
 
-		if (IsMatch(fmt, WMATCH_OPER) && !IsOper(acptr))
+		if (IsMatch(fmt, WMATCH_OPER) && !can_see_oper(client, acptr))
 			continue;
 
 		if (!operspy && !user_can_see_member_fast(client, acptr, channel, cm, us ? us->member_modes : NULL))

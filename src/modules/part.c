@@ -180,12 +180,12 @@ CMD_FUNC(cmd_part)
 				sendto_channel(channel, client, client,
 				               "ho", 0,
 				               SEND_LOCAL, mtags,
-				               ":%s PART %s %s",
+				               ":%s PART %s :%s",
 				               client->name, channel->name, comment);
 				if (MyUser(client))
 				{
 					sendto_one(client, mtags,
-					           ":%s!%s@%s PART %s %s",
+					           ":%s!%s@%s PART %s :%s",
 					           client->name, client->user->username, GetHost(client),
 					           channel->name, comment);
 				}

@@ -204,9 +204,15 @@ void _userhost_changed(Client *client)
 	current_serial++;
 	for (channels = client->user->channel; channels; channels = channels->next)
 	{
+		int chanops_only = invisible_user_in_channel(client, channels->channel);
+
 		for (lp = channels->channel->members; lp; lp = lp->next)
 		{
 			acptr = lp->client;
+
+			if (chanops_only && !check_channel_access_member(lp, "hoaq"))
+				continue; /* hidden member (mode +D): only show to ops, like above */
+
 			if (MyUser(acptr) && HasCapabilityFast(acptr, CAP_CHGHOST) &&
 			    (acptr->local->serial != current_serial) && (client != acptr))
 			{

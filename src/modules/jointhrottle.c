@@ -122,9 +122,12 @@ static int isjthrottled(Client *client, Channel *channel)
 static void jointhrottle_increase_usercounter(Client *client, Channel *channel)
 {
 	JoinFlood *e;
+	FloodSettings *settings;
 
 	if (!MyUser(client))
 		return;
+
+	settings = get_floodsettings_for_user(client, FLD_JOIN);
 
 	/* Grab user<->chan entry.. */
 	for (e = moddata_local_client(client, jointhrottle_md).ptr; e; e = e->next)
@@ -137,7 +140,7 @@ static void jointhrottle_increase_usercounter(Client *client, Channel *channel)
 		e = jointhrottle_addentry(client, channel);
 		e->firstjoin = TStime();
 		e->numjoins = 1;
-	} else if ((TStime() - e->firstjoin) < iConf.floodsettings->period[FLD_JOIN]) /* still valid? */
+	} else if ((TStime() - e->firstjoin) < settings->period[FLD_JOIN]) /* still valid? */
 	{
 		e->numjoins++;
 	} else
@@ -202,17 +205,23 @@ EVENT(jointhrottle_cleanup_structs)
 {
 	Client *client;
 	JoinFlood *jf, *jf_next;
+	FloodSettings *settings;
 
 	list_for_each_entry(client, &lclient_list, lclient_node)
 	{
 		if (!MyUser(client))
 			continue; /* only (local) persons.. */
 
+		if (!moddata_local_client(client, jointhrottle_md).ptr)
+			continue; /* nothing to clean up */
+
+		settings = get_floodsettings_for_user(client, FLD_JOIN);
+
 		for (jf = moddata_local_client(client, jointhrottle_md).ptr; jf; jf = jf_next)
 		{
 			jf_next = jf->next;
 
-			if (jf->firstjoin + iConf.floodsettings->period[FLD_JOIN] > TStime())
+			if (jf->firstjoin + settings->period[FLD_JOIN] > TStime())
 				continue; /* still valid entry */
 			if (moddata_local_client(client, jointhrottle_md).ptr == jf)
 			{

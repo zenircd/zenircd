@@ -84,6 +84,24 @@ clients and configuration files.
   the `WHO` output does.
 * A multiline message that is refused (for example by `+m` or a ban) now
   gives the sender the normal error, instead of disappearing silently.
+* The `join-flood` limit now always uses the settings of the user's own
+  group. Before, a `set::anti-flood` block for a custom security group
+  could turn the limit off for everyone.
+* Blacklist (DNSBL) replies for an old IP are ignored after a WEBIRC
+  gateway sets the real IP. The user could be banned for a listing of
+  the gateway.
+* In channels with mode `+D`, a host change no longer reveals hidden members
+  to clients with the `chghost` capability.
+* Text bans: the limit of 15 per channel is enforced again (existing bans
+  stay), and a `censor` text ban that matches everything is refused.
+* Channel operators without `+v` keep their part message in `+m` channels.
+* The same nick can be on both the `WATCH` and the `MONITOR` list.
+* A rule with too many arguments for a function and an unknown
+  `set::server-linking::autoconnect-strategy` now give a config error.
+* With `set::send-isupport-updates`, tokens that disappear on rehash are
+  announced as removed.
+* Removing a DCC file ban through services now reaches all servers.
+* geoip_classic: the default database filenames work again.
 
 ### Security hardening
 * The send code now refuses to send any line with an embedded CR or LF,

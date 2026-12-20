@@ -139,7 +139,7 @@ MOD_UNLOAD()
  * @param str	The string, eg "parallel"
  * @returns a valid AutoConnectStrategy value or -1 if not found.
  */
-AutoConnectStrategy autoconnect_strategy_strtoval(char *str)
+int autoconnect_strategy_strtoval(char *str)
 {
 	if (!strcmp(str, "parallel"))
 		return AUTOCONNECT_PARALLEL;
@@ -216,7 +216,7 @@ int server_config_test_set_server_linking(ConfigFile *cf, ConfigEntry *ce, int t
 			if (autoconnect_strategy_strtoval(cep->value) < 0)
 			{
 				config_error("%s:%i: set::server-linking::autoconnect-strategy: invalid value '%s'. "
-				             "Should be one of: parallel",
+				             "Should be one of: parallel, sequential, sequential-fallback",
 				             cep->file->filename, cep->line_number, cep->value);
 				errors++;
 				continue;
@@ -226,7 +226,7 @@ int server_config_test_set_server_linking(ConfigFile *cf, ConfigEntry *ce, int t
 			long v = config_checkval(cep->value, CFG_TIME);
 			if ((v < 5) || (v > 30))
 			{
-				config_error("%s:%i: set::server-linking::connect-timeout should be between 5 and 60 seconds",
+				config_error("%s:%i: set::server-linking::connect-timeout should be between 5 and 30 seconds",
 				             cep->file->filename, cep->line_number);
 				errors++;
 				continue;

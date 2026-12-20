@@ -1536,6 +1536,8 @@ static int crule_parsearglist(CRuleNode *argrootp, crule_token *next_tokp, const
 				//collapse(currarg);
 				if (currarg[0] != '\0')
 				{
+					if (argrootp->numargs >= CR_MAXARGS)
+						return CR_ARGMISMAT;
 					argelemp = raw_strdup(currarg);
 					argrootp->arg[argrootp->numargs++] = (void *)argelemp;
 				}

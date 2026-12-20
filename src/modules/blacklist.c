@@ -660,9 +660,18 @@ int blacklist_handshake(Client *client)
 
 int blacklist_ip_change(Client *client, const char *oldip)
 {
-	/* We might have a pending softban for the old IP. If so, clear it */
-	if (BLUSER(client))
-		blacklist_reset_softban(BLUSER(client));
+	BLUser *blu = BLUSER(client);
+
+	/* Forget everything about the old IP: a pending softban and also any
+	 * DNSBL lookups that are still in progress. The replies for those must
+	 * not be applied to the new IP, so detach the struct from the client.
+	 * It is freed now, or else when the last reply comes in.
+	 */
+	if (blu)
+	{
+		SetBLUser(client, NULL);
+		blacklist_free_bluser_if_able(blu);
+	}
 	/* Start DNSBL checks for the new IP (which can be fatal) */
 	blacklist_start_check(client, 0, 1);
 	if (IsDeadSocket(client))
